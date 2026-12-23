@@ -4,15 +4,15 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { createServer } from 'vite';
+import { build, createServer } from 'vite';
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
-const geo = await vite.ssrLoadModule('/src/geo.ts');
+const geo = await vite.ssrLoadModule('/src/geo.ts'), away = await vite.ssrLoadModule('/src/far.ts');
 test.after(() => vite.close());
 
 test('the stage is exactly the design at 390 x 844', () => {
   const f = geo.fit(390, 844, 47);
-  assert.deepEqual([f.k, f.w, f.h, f.lift, f.m, f.x, f.y, f.yOpen, f.bookTop, f.hintTop], [1, 390, 844, 0, 1, 0, 0, 0, 150, 676]);
+  assert.deepEqual([f.k, f.w, f.h, f.lift, f.m, f.x, f.y, f.bookTop, f.hintTop], [1, 390, 844, 0, 1, 0, 0, 150, 676]);
 });
 
 test('on every phone shape the stage fits, the art covers it, and the passport hint stays on it', () => {
@@ -25,8 +25,19 @@ test('on every phone shape the stage fits, the art covers it, and the passport h
   }
 });
 
+test('on every phone shape the map can be dragged both ways, and even the bounce never shows its edge', () => {
+  for (const focus of [[187, 532], [233, 529]]) for (let w = 320; w <= 1440; w += 35) for (let h = 480; h <= 1100; h += 31) {
+    const f = geo.fit(w, h, 47), r = geo.rest(f, focus), at = `${w}x${h}`, from = [-f.x / f.m, -f.y / f.m], size = [390 * geo.REST, 844 * geo.REST];
+    for (const i of [0, 1]) {
+      const to = from[i] + [f.w, f.h][i] / f.m, base = [r.x, r.y][i];
+      assert.ok(r.min[i] < -7 && r.max[i] > 7, `${at}: no room to drag`);
+      assert.ok(base + r.max[i] + geo.GIVE <= from[i] + 1e-6 && base + r.min[i] - geo.GIVE + size[i] >= to - 1e-6, `${at}: the edge of the map shows`);
+    }
+  }
+});
+
 test('photo tiles never overlap or leave the map, however close the places are', () => {
-  const box = [8, 180, 382, 570], w = 95, h = 81;
+  const box = [8, 180, 382, 570], w = 97, h = 91;
   const crowd = [[250, 330], [252, 334], [248, 325], [240, 340], [262, 350], [255, 300], [249, 331], [245, 345]];
   const corner = Array.from({ length: 8 }, (_, i) => [18 + i, 560 - i]), same = Array.from({ length: 8 }, () => [195, 400]);
   for (const points of [crowd, corner, same, crowd.slice(0, 3)]) {
@@ -86,4 +97,99 @@ test('a trip that is not finished cannot be sealed by accident', () => {
   assert.throws(() => seal({ ...filled, tokyo: { ...filled.tokyo, places: [{ name: 'Museum', photos: [{ file: 'gone.webp' }] }] } }, 'https://example.com/').run(), /gone\.webp/);
   const { skytree, ...landmarks } = filled.tokyo.landmarks; // fewer landmarks, and any number of places, is fine
   seal({ ...filled, tokyo: { ...filled.tokyo, landmarks, food: [] } }, 'https://example.com/').run();
+});
+
+test('a trip that has not been sealed cannot be built for publishing', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'build-')), app = { root, configFile: resolve('vite.config.ts'), logLevel: 'silent' };
+  writeFileSync(join(root, 'index.html'), '<p>Ticket</p>');
+  await assert.rejects(build(app), /no trip\.sealed/);
+  await build({ ...app, mode: 'preview' }); // the private preview needs no seal
+  writeFileSync(join(root, 'trip.sealed'), 'sealed');
+  await build(app);
+});
+
+test('the camera of a set of places never shows the edge of the map, and only goes in a little', async () => {
+  for (const [w, h, notch] of [[320, 568, 0], [375, 553, 0], [375, 667, 0], [390, 844, 47], [430, 932, 59], [768, 1024, 0]]) {
+    const f = geo.fit(w, h, notch), left = -f.x / f.m, top = -f.y / f.m, right = left + f.w / f.m, bottom = top + f.h / f.m;
+    for (const points of [[[20, 220]], [[370, 560], [365, 550]], [[264, 402], [190, 350], [243, 385]], [[20, 220], [370, 560]], [[18, 215], [18, 215]], 'landmarks']) {
+      for (const north of [0, 135]) {
+      const c = points === 'landmarks' ? geo.overview(f, [187, 532], north) : geo.frame(f, points, north);
+      assert.ok(c.z >= geo.WIDE && c.z <= geo.CLOSER);
+      const g = geo.GIVE;
+      assert.ok(c.x + c.max[0] + g <= left + 0.01 && c.y + c.max[1] + g - north * c.z <= top + 0.01, `${w}x${h} left or top`);
+      assert.ok(c.x + c.min[0] - g + geo.ART.w * c.z >= right - 0.01 && c.y + c.min[1] - g + geo.ART.h * c.z >= bottom - 0.01, `${w}x${h} right or bottom`);
+    }}
+  }
+});
+
+test('photo tiles stay on the screen, apart, and off their own place wherever the map is dragged', async () => {
+  const { MINI } = geo, sets = [[[264, 402], [190, 350], [243, 385]], [[181, 367], [104, 394], [30, 371]], [[156, 503], [288, 265], [276, 435], [-46, 1212]], [[41, 72], [217, 546], [26, 393]]];
+  for (const [w, h, notch] of [[320, 568, 0], [375, 553, 0], [390, 844, 47], [430, 932, 59]]) {
+    const f = geo.fit(w, h, notch), box = geo.sight(f);
+    for (const set of sets) for (let dx = -320; dx <= 320; dx += 40) for (let dy = -320; dy <= 320; dy += 40) {
+      const c = geo.frame(f, set), places = set.map(([x, y]) => [x * c.z + c.x + dx, y * c.z + c.y + dy]), at = geo.hold(places.map(([x, y]) => [x, y - 70]), places, box), say = `${w}x${h} ${JSON.stringify(set)} ${dx},${dy}`;
+      at.forEach((p, i) => {
+        assert.ok(p[0] - MINI.w / 2 >= box[0] - 0.01 && p[0] + MINI.w / 2 <= box[2] + 0.01 && p[1] - MINI.h / 2 >= box[1] - 0.01 && p[1] + MINI.h / 2 <= box[3] + 0.01, `off the screen: ${say}`);
+        at.slice(i + 1).forEach((q) => assert.ok(Math.abs(p[0] - q[0]) >= MINI.w - 1 || Math.abs(p[1] - q[1]) >= MINI.h - 1, `one covers another: ${say}`));
+        const end = geo.tip(p, places[i], box);
+        assert.ok(Math.abs(end.at[0] - p[0]) >= MINI.w / 2 - 1 || Math.abs(end.at[1] - p[1]) >= MINI.h / 2 - 1, `the end of its line is hidden: ${say}`);
+        if (end.turn === undefined) assert.deepEqual(end.at, places[i]);
+        else assert.ok(Math.abs(Math.atan2(places[i][1] - p[1], places[i][0] - p[0]) * 180 / Math.PI - end.turn) < 0.01);
+      });
+    }
+  }
+});
+
+test('the tile of a place out of sight waits at the edge nearest to it, wherever the map is dragged', () => {
+  const { MINI } = geo, f = geo.fit(390, 844, 47), box = geo.sight(f), [l, t, r, b] = box, rest = [[60, 900], [200, 400]];
+  const leans = geo.lean([[70, b - 60], [200, 330]], rest, box);
+  for (const [dx, dy] of [[0, 0], [0, -150], [120, -200], [-300, 0], [-300, -900], [400, -900], [0, 300]]) {
+    const places = rest.map(([x, y]) => [x + dx, y + dy]), at = places.map((p, i) => geo.hold([[p[0] + leans[i][0], p[1] + leans[i][1]]], [p], box)[0]);
+    places.forEach(([x, y], i) => {
+      const [p, q] = at[i], say = `${dx},${dy} tile ${i} at ${p},${q}`, near = 24;
+      if (y > b + 80) assert.ok(q + MINI.h / 2 > b - near, say);
+      if (y < t - 20) assert.ok(q - MINI.h / 2 < t + near, say);
+      if (x < l - 60) assert.ok(p - MINI.w / 2 < l + near, say);
+      if (x > r + 60) assert.ok(p + MINI.w / 2 > r - near, say);
+    });
+  }
+});
+
+test('every landmark shows between the title and the card, apart from the others, on every phone', async () => {
+  const names = { sensoji: 'Senso-ji', skytree: 'Skytree', ttower: 'Tokyo Tower', shibuya: 'Shibuya Crossing', landmark: 'Landmark Tower', cosmo: 'Cosmo Clock', brick: 'Red Brick Warehouse', china: 'Chinatown' };
+  const sets = [[[187, 532], [['sensoji', 208.27, 267.59, -15], ['skytree', 254.82, 254.32, 15], ['ttower', 233.93, 464.9], ['shibuya', 119.66, 532.76]]], [[233, 529], [['landmark', 163.58, 280.69], ['cosmo', 251.85, 313.16], ['brick', 303.29, 400.63], ['china', 203.33, 529.32]]]];
+  for (const [w, h, notch] of [[320, 568, 0], [375, 553, 0], [375, 667, 0], [360, 640, 0], [390, 844, 47], [430, 932, 59]]) for (const [focus, list] of sets) {
+    const f = geo.fit(w, h, notch), cam = geo.overview(f, focus), pins = list.map(([id, x, y, tag]) => ({ id, name: names[id], at: [x, y], tag })), off = geo.perch(f, cam, pins);
+    const at = pins.map((q, i) => [cam.x + q.at[0] * cam.z + off[i][0], cam.y + q.at[1] * cam.z + off[i][1]]);
+    if (focus[0] === 187) assert.ok(at[0][0] < at[1][0], `${w}x${h} Skytree is left of Senso-ji`);
+    at.forEach(([x, y], i) => {
+      const say = `${w}x${h} ${pins[i].name}`;
+      assert.ok((y - geo.MARK.up) * f.m + f.y >= 152 - f.lift - 2, `${say} is behind the title`);
+      assert.ok((y + geo.MARK.down) * f.m + f.y <= f.h - geo.CARD + 12, `${say} is behind the card`);
+      assert.ok(x * f.m + f.x > 30 && x * f.m + f.x < f.w - 30, `${say} is off the side`);
+      at.slice(i + 1).forEach((q, j) => assert.ok(Math.abs(q[0] - x) > 40 || Math.abs(q[1] - y) > 60, `${say} covers ${pins[i + 1 + j].name}`));
+    });
+  }
+});
+
+test('no edge of a picture shows on the trip to the far place and back, from any view and broken off anywhere', () => {
+  const tall = (h) => [300, 420].map((dot) => Math.min(dot, h));
+  for (const [w, h, notch] of [[320, 568, 0], [375, 553, 0], [375, 667, 0], [390, 844, 47], [430, 932, 59], [768, 1024, 0]]) {
+    const f = geo.fit(w, h, notch), [l, t, r, b] = away.screenOf(f), all = geo.overview(f, [187, 532]), views = [all, geo.rest(f, [187, 532]), geo.frame(f, [[288, 265], [156, 503]])];
+    for (const v of [...views]) for (const x of ['min', 'max']) for (const y of ['min', 'max']) views.push({ x: v.x + v[x][0], y: v.y + v[y][1], z: v.z });
+    // A place that is open, in every corner of the map.
+    for (const p of [[20, 220], [370, 220], [20, 555], [370, 555], [160, 500]]) views.push({ x: Math.min(0, Math.max(390 * (1 - 2.6), 195 - p[0] * 2.6)), y: Math.min(0, Math.max(844 * (1 - 2.6), 420 - p[1] * 2.6)), z: 2.6 });
+    for (const dot of tall(h)) {
+      const far = { x: 195 - (away.FAR.at[0] + 3) * away.NEAR, y: dot - (away.FAR.at[1] - 2.7) * away.NEAR, z: away.NEAR };
+      const check = (path, say) => path.forEach((c, i) => { for (let m = 0; m <= 6; m++) for (let n = 0; n <= 10; n++) {
+        const at = [(l + ((r - l) * m) / 6 - c.x) / c.z, (t + ((b - t) * n) / 10 - c.y) / c.z];
+        assert.ok(away.covered(at, c.z), `${w}x${h} ${say} moment ${i}: ${at.map((q) => q.toFixed(0))} at ${c.z.toFixed(1)}`);
+      } });
+      views.forEach((v, k) => {
+        const there = away.journey(v, far).path;
+        check(there, `there from ${k}`); check(away.journey(far, v).path, `back to ${k}`);
+        for (const i of [6, 18, 27, 36, 48]) { check(away.journey(there[i], v).path, `turned at ${i}, to ${k}`); check(away.journey(away.journey(far, v).path[i], far).path, `turned back at ${i}, from ${k}`); }
+      });
+    }
+  }
 });

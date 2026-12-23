@@ -18,10 +18,20 @@ export const inkReady = () => Promise.allSettled([
   new Promise<void>((ok, no) => { const i = new Image(); i.onload = () => { logo = i; ok(); }; i.onerror = no; i.src = logoUrl; }),
 ]);
 
-export function printPass(trip: Trip, scale: number): HTMLCanvasElement {
+/** What one ticket says. An empty field is left off. */
+export interface Pass { code: string; date: string; departs: string; boards: string; gate: string; seat: string; from: string; fromCity: string; to: string; toCity: string; terminal?: string; arrives?: string }
+/** The way home, in the words of the first ticket. Its date there has no weekday. */
+export function returnPass({ there, home }: Trip): Pass {
+  return {
+    code: home.code, date: home.date.replace(/^[a-z]{3,}\s+(?=\d)/i, ''), departs: home.departs, arrives: home.arrives, terminal: home.terminal?.match(/\w+$/)?.[0],
+    boards: '', gate: '', seat: '', from: home.from, fromCity: there.toCity, to: home.to, toCity: home.to === 'ICN' ? 'Incheon' : there.fromCity,
+  };
+}
+
+export function printPass(passenger: string, t: Pass, scale: number, back = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.round(W * scale); c.height = Math.round(H * scale);
-  const g = c.getContext('2d')!, t = trip.there;
+  const g = c.getContext('2d')!;
   g.scale(c.width / W, c.height / H);
   const put = (text: string, x: number, y: number, size: number, o: { max?: number; bold?: boolean; color?: string; face?: string; space?: number } = {}) => {
     g.fillStyle = o.color ?? INK;
@@ -55,7 +65,7 @@ export function printPass(trip: Trip, scale: number): HTMLCanvasElement {
   const from = `${t.fromCity} ${t.from}`, to = `${t.toCity} ${t.to}`;
   wordmark(37, 4, 62);
   put('BOARDING PASS  탑승권', 111, 14.2, 7, { face: SANS, color: '#fff', space: 0.7 });
-  field('NAME 성명', trip.passenger, 37, 33, 10.5, 78, { bold: true });
+  field('NAME 성명', passenger, 37, 33, 10.5, 78, { bold: true });
   field('FROM 출발지', from, 37, 57, 10.5, 78);
   field('TO 도착지', to, 37, 81, 10.5, 78);
   field('FLIGHT 편명', t.code, 123, 33, 17, 56, { bold: true });
@@ -64,6 +74,10 @@ export function printPass(trip: Trip, scale: number): HTMLCanvasElement {
   field('GATE 탑승구', t.gate, 123, 75, 16, 26, { bold: true, hot: true });
   field('BOARDING 탑승', t.boards, 157, 75, 10, 34, { hot: true, gap: 14 });
   field('SEAT 좌석', t.seat, 200, 75, 16, 31, { bold: true, hot: true });
+  if (back) {
+    field('TERMINAL 터미널', t.terminal ?? '', 123, 75, 16, 42, { bold: true, hot: true });
+    field('ARRIVES 도착', t.arrives ?? '', 185, 75, 10, 45, { hot: true, gap: 14 });
+  }
   // Only a drawing of a barcode: there is nothing in it to scan.
   g.fillStyle = INK; g.fillRect(238, 30, 24, 2.6); g.fillRect(238, 102, 24, 2.6);
   for (let r = 0, n = 7; r < 34; r++) for (let q = 0; q < 24; q++) { n = (n * 16807) % 2147483647; if (n % 100 < 52) g.fillRect(238 + q, 34 + r * 2, 1.04, 2.04); }
@@ -72,7 +86,7 @@ export function printPass(trip: Trip, scale: number): HTMLCanvasElement {
 
   wordmark(279, 6, 42);
   put('탑승권', 338, 14, 6.5, { face: SANS, color: '#fff' });
-  field('NAME 성명', trip.passenger, 279, 32, 8.5, 79, { bold: true, small: 5.5 });
+  field('NAME 성명', passenger, 279, 32, 8.5, 79, { bold: true, small: 5.5 });
   field('FROM 출발지', from, 279, 50, 8.5, 79, { small: 5.5 });
   field('TO 도착지', to, 279, 68, 8.5, 79, { small: 5.5 });
   if (t.code) { g.fillStyle = '#FF8A55'; g.fillRect(277.5, 84, 38, 11); put(t.code.toUpperCase(), 280, 92.4, 8.5, { max: 33 }); }
@@ -85,6 +99,8 @@ export function printPass(trip: Trip, scale: number): HTMLCanvasElement {
 }
 
 // ---------------------------------------------------------------- how it moves
+/** Torn this far, the paper finishes by itself. */
+const ENOUGH = 0.3;
 const ROWS = 224, COLS = 14, CORNER = 7, HOLE = 3.4;
 const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -104,31 +120,34 @@ export class Sheet {
   private turn = 0; private lift = 0; private give = 0; private bend = 0; private bendV = 0;
   private x = 0; private y = 0; private vx = 0;
   private gx = 0; private gy = 0; private dx = 0; private dy = 0; private reach = 0;
-  private clock = 0; private auto = false;
+  private clock = 0; private auto = false; private posing = false;
 
   /** `room`: px between the finger and the edge of the screen. Near the edge a shorter pull is enough. */
   grab(gx: number, gy: number, room: number) {
+    if (this.auto) return;
     Object.assign(this, { gx, gy, dx: 0, dy: 0, held: true, from: this.rip, need: gx > PERF - 24 ? clamp(room - 14, 22, 46) : 46 });
     if (!this.opened) this.up = gx < PERF - 24 || gy > H * 0.42;
   }
   move(dx: number, dy: number) {
+    if (this.auto) return;
     this.dx = dx; this.dy = dy;
     // From the left, the finger first slides along the ticket. The paper gives once it gets to the perforation.
     const start = Math.max(0, PERF - 24 - this.gx), pull = start ? dx - start : Math.max(dx, dx * 0.5 + Math.abs(dy) * 0.7);
     this.reach = start ? clamp(dx / start, 0, 1) : 1;
     if (!this.free) this.want = clamp(this.from + (pull - 5) / this.need, this.from, 1);
   }
-  drop() { this.held = false; this.dx = this.dy = this.reach = 0; if (this.free) this.fly(); else this.want = this.rip; }
+  drop() { if (this.auto) return; this.held = false; this.dx = this.dy = this.reach = 0; if (this.free) this.fly(); else this.want = this.rip; }
   /** Without a finger, for keyboards and switches. */
   tearAlone() { this.auto = true; this.gx = 330; this.gy = 110; }
   private fly() { this.gone = true; this.vx = Math.max(this.vx, 260); }
   /** For looking at one moment while developing. */
-  pose(rip: number) { this.grab(330, 120, 60); this.move(rip * this.need + 5, 14); for (let i = 0; i < 80; i++) this.step(1 / 60, false); }
+  pose(rip: number) { this.posing = true; this.grab(330, 120, 60); this.move(rip * this.need + 5, 14); for (let i = 0; i < 80; i++) this.step(1 / 60, false); }
 
   step(dt: number, idle: boolean) {
     const ease = (r: number) => 1 - Math.pow(1 - r, dt * 60);
     this.clock += dt;
-    if (this.auto && !this.free) { this.want = Math.min(1, this.want + dt / 0.42); this.dx = this.want * 40; }
+    if (this.held && !this.free && !this.posing && this.rip >= ENOUGH) this.auto = true;
+    if (this.auto && !this.free) { this.want = Math.min(1, this.want + dt / 0.5); this.dx = Math.max(this.dx, this.want * 40); }
     // The perforation gives hole by hole.
     const grip = 0.3 + 0.12 * rough(Math.floor(this.rip * 40) + this.seed);
     if (!this.free) this.rip += (this.want - this.rip) * ease(grip);
