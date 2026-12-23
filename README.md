@@ -7,7 +7,7 @@ A phone web app that reveals a trip: print the ticket, tear it, zoom out from Se
 1. `npm install`
 2. `cp trip.example.json trip.json` and replace everything in `[BRACKETS]`. Use `""` to leave something off the page.
 3. `npm run seal -- https://the-address-it-will-live-at/`
-4. `npm run build`, then publish the `dist` folder at that address. The build stops if the trip has not been sealed.
+4. Commit `trip.sealed` and `sealed/`, and merge to `main`: GitHub Actions builds and publishes the site. To host it elsewhere, run `npm run build` and publish the `dist` folder. The build stops if the trip has not been sealed.
 5. Print `ticket-qr.png`.
 
 Changed something later? Repeat steps 3 and 4. The printed QR code keeps working as long as you keep `.trip-key`.
