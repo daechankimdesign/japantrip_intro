@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokyo &amp; Yokohama Selection Guide — Feb 20–23, 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Google+Sans+Code:wght@400;500&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* tier: 2 Balanced (Travel & Dining) · hero: concise date-anchored headline + right 4-day calendar strip · section order: decision guide → Feb 20–23 availability SVG → Snoopy selector → Tokyo selector → Yokohama selector → food selector + budget SVG → sources · fonts: Playfair Display / Cormorant Garamond italic / Plus Jakarta Sans / Google Sans Code · palette: Gallery White #FFFFFF, Ink #111316, Indigo #1B3B6F, Vermilion #A63326 · image radius: 0px · emphasis moment: 4-day holiday closure strip · signature element: Feb 20–23 Open/Closed dot-matrix SVG · charts: availability dot matrix + JPY budget dot range */
+
+:root {
+  --paper: #FFFFFF;
+  --band-bg: #F4F6F9;
+  --ink: #111316;
+  --ink2: #22262C;
+  --mute: #4A515B;
+  --hair: #D5DBE3;
+  --accent: #1B3B6F;
+  --accent-text: #12284C;
+  --accent-2: #A63326;
+  --accent-2-text: #7D2218;
+  --ok: #1F5F4A;
+  --pad-x: clamp(22px, 7.5vw, 96px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 15.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+body { padding: 52px var(--pad-x) 80px; }
+
+a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+a:hover { color: var(--accent-2-text); }
+
+.measure { max-width: 66ch; }
+.sec { margin-top: 68px; }
+
+/* Hero */
+.hero {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+  align-items: end;
+  padding-bottom: 32px;
+  border-bottom: 2px solid var(--ink);
+}
+.hero-main { grid-column: 1 / 8; }
+.hero-dates {
+  grid-column: 9 / 13;
+  border-left: 1px solid var(--hair);
+  padding-left: 22px;
+}
+
+h1 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(38px, 5vw, 66px);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  margin: 0 0 14px;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.deck {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink2);
+  margin: 0;
+  max-width: 54ch;
+}
+
+.date-big {
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.1;
+  color: var(--accent-text);
+  margin: 0 0 10px;
+}
+.date-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--ink2);
+  border-top: 1px solid var(--hair);
+  padding: 5px 0;
+  gap: 8px;
+}
+.date-row strong { color: var(--ink); white-space: nowrap; }
+.date-row .warn { color: var(--accent-2-text); font-weight: 600; }
+
+h2 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+h3 {
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 4px;
+  color: var(--ink);
+}
+.jp {
+  font-size: 12.5px;
+  color: var(--mute);
+  display: block;
+  margin-bottom: 6px;
+}
+.addr {
+  font-family: "Google Sans Code", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink2);
+  margin: 8px 0 0;
+}
+
+/* Full-bleed band (max 1): Quick Decision Guide */
+.pick-band {
+  margin-top: 44px;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 32px var(--pad-x);
+  background: var(--band-bg);
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 16px;
+}
+.pick-item {
+  border-top: 2px solid var(--accent);
+  padding-top: 10px;
+}
+.pick-item.red { border-top-color: var(--accent-2); }
+.pick-item h3 { font-size: 14.5px; margin-bottom: 6px; }
+.pick-item p { font-size: 13.5px; line-height: 1.45; margin: 0; color: var(--ink2); }
+
+/* Option comparison strips (no cards/boxes) */
+.opt-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 36px;
+  margin-top: 20px;
+}
+.opt-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 28px;
+  margin-top: 20px;
+}
+.opt {
+  border-top: 1.5px solid var(--ink);
+  padding-top: 12px;
+  break-inside: avoid;
+}
+.opt.closed-opt {
+  border-top-color: var(--accent-2);
+}
+.opt-best {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--accent-text);
+  margin: 0 0 8px;
+}
+.opt p { font-size: 13.5px; line-height: 1.48; margin: 0 0 6px; color: var(--ink2); }
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  font-family: "Google Sans Code", ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--mute);
+  margin: 6px 0;
+}
+.meta-line .ok { color: var(--ok); font-weight: 500; }
+.meta-line .no { color: var(--accent-2-text); font-weight: 500; }
+.meta-line .price { color: var(--ink); font-weight: 500; }
+
+/* Inline day pills (text-only tiny status markers, no heavy card chrome) */
+.days {
+  display: inline-flex;
+  gap: 6px;
+  font-family: "Google Sans Code", ui-monospace, monospace;
+  font-size: 12px;
+}
+.d-ok { color: var(--ok); font-weight: 500; }
+.d-no { color: var(--accent-2-text); text-decoration: line-through; }
+.d-chk { color: var(--accent-text); }
+
+/* Figures & SVG */
+figure {
+  margin: 28px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+.fig-title {
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0 0 10px;
+  text-wrap: pretty;
+}
+figcaption {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--mute);
+  margin-top: 8px;
+}
+svg { display: block; width: 100%; height: auto; }
+svg .row-g:hover { opacity: 1 !important; }
+svg:hover .row-g:not(:hover) { opacity: 0.4; }
+svg .row-g { transition: opacity 0.14s ease; }
+
+/* Subtle subheader bar */
+.sub-rule {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 6px;
+  margin-top: 30px;
+}
+.sub-rule h3 { font-size: 17px; color: var(--accent-text); margin: 0; }
+.sub-rule span { font-size: 12.5px; color: var(--mute); }
+
+/* Sources */
+ol.sources-list {
+  padding-left: 20px;
+  margin: 14px 0 0;
+  columns: 2;
+  column-gap: 32px;
+}
+ol.sources-list li {
+  font-size: 12.5px;
+  line-height: 1.48;
+  margin-bottom: 6px;
+  break-inside: avoid;
+}
+
+.alert-note {
+  border-left: 3px solid var(--accent-2);
+  padding: 2px 0 2px 14px;
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  color: var(--ink2);
+}
+
+@media screen and (max-width: 920px) {
+  .hero-main, .hero-dates { grid-column: 1 / -1; }
+  .hero-dates { border-left: none; border-top: 1px solid var(--hair); padding-left: 0; padding-top: 16px; }
+  .pick-grid, .opt-grid-3 { grid-template-columns: 1fr 1fr; }
+  .opt-grid-2 { grid-template-columns: 1fr; }
+  ol.sources-list { columns: 1; }
+}
+@media screen and (max-width: 600px) {
+  .pick-grid, .opt-grid-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+  .pick-grid, .opt-grid-2, .opt-grid-3, .opt, .pick-item { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- Hero -->
+  <header class="hero">
+    <div class="hero-main">
+      <h1>Tokyo &amp; Yokohama: how to pick your best stops</h1>
+      <p class="deck">A concise, Japanese-source-only decision guide built for your confirmed four-day window—hotel already set. Compare options side by side by vibe, budget, and which days they are actually open.</p>
+    </div>
+    <aside class="hero-dates">
+      <p class="date-big">Feb 20–23, 2027</p>
+      <div class="date-row"><strong>Sat 20</strong><span>Full city access</span></div>
+      <div class="date-row"><strong>Sun 21</strong><span>Matsuya / Rengatei / Ponchiken / Isehiro closed</span></div>
+      <div class="date-row"><strong>Mon 22</strong><span class="warn">4th Mon: major closures cluster</span></div>
+      <div class="date-row"><strong>Tue 23</strong><span class="warn">Emperor's Birthday (national holiday)</span></div>
+    </aside>
+  </header>
+
+  <!-- Quick Decision Guide Band (max 1 full-bleed band) -->
+  <section class="pick-band" aria-label="Fast selection cheat sheet">
+    <h2 style="font-size: clamp(22px, 2.5vw, 28px); margin-bottom: 4px;">Start here: four quick choices</h2>
+    <p style="font-size: 14px; color: var(--mute); margin: 0;">Pick one priority per slot instead of trying to see everything.</p>
+    <div class="pick-grid">
+      <div class="pick-item">
+        <h3>Best Snoopy pick</h3>
+        <p><strong>Snoopy Museum Tokyo</strong> for a dedicated half-day (open all 4 days; closed Feb 16). Short on time? <strong>Tokyo Sta.</strong> (relocated Dec 2026) or <strong>Yokohama Minato Mirai</strong>.</p>
+      </div>
+      <div class="pick-item">
+        <h3>Best day for Yokohama</h3>
+        <p><strong>Monday, Feb 22</strong>—when almost every Tokyo museum, Koganeyu, Hachigou, and L'Ambre are closed. Chinatown, Yamate, Kitanaka 46F, and Ribatei stay open.</p>
+      </div>
+      <div class="pick-item red">
+        <h3>Reserve before you fly</h3>
+        <p>Book <strong>Ginza Hachigou</strong> (TableCheck, Sat 09:00 JST), <strong>Ribatei</strong> dinner, <strong>Isehiro</strong> dinner, <strong>Nezu Museum</strong> timed entry, and <strong>SUNNY SIDE kitchen</strong>.</p>
+      </div>
+      <div class="pick-item red">
+        <h3>Bring Japanese yen</h3>
+        <p><strong>Cash only</strong> at Yoshimuraya, Gyokusentei, and Kanda Matsuya; cash/PayPay only at Café de L'Ambre and Koganeyu bath admission.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Open/Closed Visual Matrix SVG -->
+  <section class="sec">
+    <figure style="border-top: none; padding-top: 0; margin-top: 0;">
+      <p class="fig-title">Put Tokyo's Monday-closed spots on Sat–Sun and shift Yokohama to Mon, Feb 22</p>
+      <svg viewBox="0 0 720 486" width="100%" role="img" aria-label="Open and closed schedule matrix for February 20 to 23, 2027">
+        <!-- Column Headers -->
+        <text x="275" y="22" font-family="Google Sans Code, monospace" font-size="12" font-weight="500" fill="#111316" text-anchor="middle">Sat 20</text>
+        <text x="365" y="22" font-family="Google Sans Code, monospace" font-size="12" font-weight="500" fill="#111316" text-anchor="middle">Sun 21</text>
+        <text x="455" y="22" font-family="Google Sans Code, monospace" font-size="12" font-weight="500" fill="#7D2218" text-anchor="middle">Mon 22</text>
+        <text x="545" y="22" font-family="Google Sans Code, monospace" font-size="12" font-weight="500" fill="#12284C" text-anchor="middle">Tue 23*</text>
+        <text x="615" y="22" font-family="Google Sans Code, monospace" font-size="12" font-weight="500" fill="#4A515B">Notes</text>
+        <line x1="0" y1="32" x2="720" y2="32" stroke="#111316" stroke-width="1.5"/>
+
+        <!-- Legend top left -->
+        <circle cx="8" cy="18" r="5" fill="#1F5F4A"/><text x="18" y="22" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Open</text>
+        <circle cx="64" cy="18" r="5" fill="none" stroke="#A63326" stroke-width="2"/><text x="74" y="22" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Closed</text>
+        <circle cx="128" cy="18" r="5" fill="#1B3B6F"/><text x="138" y="22" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Check/Hol</text>
+
+        <!-- Highlight column Mon 22 -->
+        <rect x="415" y="33" width="80" height="422" fill="#A63326" opacity="0.045"/>
+
+        <!-- Rows (18px–22px step, 20 rows = 420px) -->
+        <!-- SNOOPY -->
+        <g class="row-g"><title>Snoopy Museum Tokyo: Open all 4 days (monthly closure is Feb 16)</title>
+          <text x="0" y="54" font-size="12.5" font-weight="600" fill="#111316" font-family="Plus Jakarta Sans, sans-serif">Snoopy Museum Tokyo</text>
+          <circle cx="275" cy="50" r="5" fill="#1F5F4A"/><circle cx="365" cy="50" r="5" fill="#1F5F4A"/><circle cx="455" cy="50" r="5" fill="#1F5F4A"/><circle cx="545" cy="50" r="5" fill="#1F5F4A"/>
+          <text x="615" y="54" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Adv. ticket</text>
+        </g>
+        <g class="row-g"><title>SUNNY SIDE kitchen &amp; Snoopy Town Shops (Tokyo &amp; Yokohama): Open daily</title>
+          <text x="0" y="75" font-size="12.5" font-weight="600" fill="#111316" font-family="Plus Jakarta Sans, sans-serif">SUNNY SIDE / Snoopy Town ×2</text>
+          <circle cx="275" cy="71" r="5" fill="#1F5F4A"/><circle cx="365" cy="71" r="5" fill="#1F5F4A"/><circle cx="455" cy="71" r="5" fill="#1F5F4A"/><circle cx="545" cy="71" r="5" fill="#1F5F4A"/>
+          <text x="615" y="75" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Walk-in</text>
+        </g>
+        <line x1="0" y1="84" x2="720" y2="84" stroke="#D5DBE3" stroke-width="1"/>
+
+        <!-- TOKYO SIGHTS -->
+        <g class="row-g"><title>Hamarikyu Gardens: Open all 4 days (9:00–17:00)</title>
+          <text x="0" y="102" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Hamarikyu Gardens (Tokyo)</text>
+          <circle cx="275" cy="98" r="5" fill="#1F5F4A"/><circle cx="365" cy="98" r="5" fill="#1F5F4A"/><circle cx="455" cy="98" r="5" fill="#1F5F4A"/><circle cx="545" cy="98" r="5" fill="#1F5F4A"/>
+          <text x="615" y="102" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">¥300 + tea</text>
+        </g>
+        <g class="row-g"><title>Intermediatheque (IMT): Closed Mon Feb 22</title>
+          <text x="0" y="123" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Intermediatheque (IMT)</text>
+          <circle cx="275" cy="119" r="5" fill="#1F5F4A"/><circle cx="365" cy="119" r="5" fill="#1F5F4A"/><circle cx="455" cy="119" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="119" r="5" fill="#1F5F4A"/>
+          <text x="615" y="123" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Free</text>
+        </g>
+        <g class="row-g"><title>Nezu Museum: Closed Mon Feb 22</title>
+          <text x="0" y="144" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Nezu Museum (Aoyama)</text>
+          <circle cx="275" cy="140" r="5" fill="#1F5F4A"/><circle cx="365" cy="140" r="5" fill="#1F5F4A"/><circle cx="455" cy="140" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="140" r="5" fill="#1F5F4A"/>
+          <text x="615" y="144" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Book online</text>
+        </g>
+        <g class="row-g"><title>Koganeyu Tokyo: Closed 4th Monday (Feb 22, 2027)</title>
+          <text x="0" y="165" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Koganeyu Sento (Kinshicho)</text>
+          <circle cx="275" cy="161" r="5" fill="#1F5F4A"/><circle cx="365" cy="161" r="5" fill="#1F5F4A"/><circle cx="455" cy="161" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="161" r="5" fill="#1F5F4A"/>
+          <text x="615" y="165" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">4th Mon off</text>
+        </g>
+        <g class="row-g"><title>Teien Art Museum: Closed Mon Feb 22; check exhibition status before visiting</title>
+          <text x="0" y="186" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Teien Art Museum (Garden)</text>
+          <circle cx="275" cy="182" r="5" fill="#1B3B6F"/><circle cx="365" cy="182" r="5" fill="#1B3B6F"/><circle cx="455" cy="182" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="182" r="5" fill="#1B3B6F"/>
+          <text x="615" y="186" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Verify exhibit</text>
+        </g>
+        <line x1="0" y1="195" x2="720" y2="195" stroke="#D5DBE3" stroke-width="1"/>
+
+        <!-- TOKYO EATS -->
+        <g class="row-g"><title>Ginza Hachigou: Closed Mon Feb 22</title>
+          <text x="0" y="213" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Ginza Hachigou (Ramen)</text>
+          <circle cx="275" cy="209" r="5" fill="#1F5F4A"/><circle cx="365" cy="209" r="5" fill="#1F5F4A"/><circle cx="455" cy="209" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="209" r="5" fill="#1B3B6F"/>
+          <text x="615" y="213" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">TableCheck</text>
+        </g>
+        <g class="row-g"><title>Ponchiken: Closed Sun Feb 21</title>
+          <text x="0" y="234" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Ponchiken (Tonkatsu)</text>
+          <circle cx="275" cy="230" r="5" fill="#1F5F4A"/><circle cx="365" cy="230" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="455" cy="230" r="5" fill="#1F5F4A"/><circle cx="545" cy="230" r="5" fill="#1B3B6F"/>
+          <text x="615" y="234" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Open Mon</text>
+        </g>
+        <g class="row-g"><title>Rengatei: Closed Sun Feb 21 (open Mon &amp; holidays)</title>
+          <text x="0" y="255" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Rengatei (Yoshoku)</text>
+          <circle cx="275" cy="251" r="5" fill="#1F5F4A"/><circle cx="365" cy="251" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="455" cy="251" r="5" fill="#1F5F4A"/><circle cx="545" cy="251" r="5" fill="#1F5F4A"/>
+          <text x="615" y="255" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Open Mon</text>
+        </g>
+        <g class="row-g"><title>Kanda Matsuya: Closed Sun &amp; Mon; Sat/Hol till 19:30</title>
+          <text x="0" y="276" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Kanda Matsuya (Edo Soba)</text>
+          <circle cx="275" cy="272" r="5" fill="#1F5F4A"/><circle cx="365" cy="272" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="455" cy="272" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="272" r="5" fill="#1F5F4A"/>
+          <text x="615" y="276" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Cash only</text>
+        </g>
+        <g class="row-g"><title>Isehiro Kyobashi: Closed Sun &amp; National Holidays; Sat is dinner-only</title>
+          <text x="0" y="297" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Isehiro Kyobashi (Yakitori)</text>
+          <circle cx="275" cy="293" r="5" fill="#1B3B6F"/><circle cx="365" cy="293" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="455" cy="293" r="5" fill="#1F5F4A"/><circle cx="545" cy="293" r="5" fill="none" stroke="#A63326" stroke-width="2"/>
+          <text x="615" y="297" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Sat din. only</text>
+        </g>
+        <g class="row-g"><title>Café de L'Ambre: Closed Mon Feb 22</title>
+          <text x="0" y="318" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Café de L'Ambre (Coffee)</text>
+          <circle cx="275" cy="314" r="5" fill="#1F5F4A"/><circle cx="365" cy="314" r="5" fill="#1F5F4A"/><circle cx="455" cy="314" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="314" r="5" fill="#1B3B6F"/>
+          <text x="615" y="318" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">No cards</text>
+        </g>
+        <line x1="0" y1="327" x2="720" y2="327" stroke="#D5DBE3" stroke-width="1"/>
+
+        <!-- YOKOHAMA -->
+        <g class="row-g"><title>Kitanaka 46F, BankPark, Home of a Diplomat (closed 4th Wed = Feb 24), Bashamichi Jyubankan, Miyakobashi: Open Mon Feb 22</title>
+          <text x="0" y="345" font-size="12.5" font-weight="600" fill="#111316" font-family="Plus Jakarta Sans, sans-serif">All 5 Yokohama Sights</text>
+          <circle cx="275" cy="341" r="5" fill="#1F5F4A"/><circle cx="365" cy="341" r="5" fill="#1F5F4A"/><circle cx="455" cy="341" r="5" fill="#1F5F4A"/><circle cx="545" cy="341" r="5" fill="#1F5F4A"/>
+          <text x="615" y="345" font-size="12" fill="#1F5F4A" font-family="Plus Jakarta Sans, sans-serif">Best on Mon</text>
+        </g>
+        <g class="row-g"><title>Shatenki Nigouten, Hotel New Grand The Cafe, Ribatei: Closed Wed only</title>
+          <text x="0" y="366" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Shatenki / New Grand / Ribatei</text>
+          <circle cx="275" cy="362" r="5" fill="#1F5F4A"/><circle cx="365" cy="362" r="5" fill="#1F5F4A"/><circle cx="455" cy="362" r="5" fill="#1F5F4A"/><circle cx="545" cy="362" r="5" fill="#1F5F4A"/>
+          <text x="615" y="366" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Wed off only</text>
+        </g>
+        <g class="row-g"><title>Yoshimuraya (Iekei Ramen): Closed Mon Feb 22</title>
+          <text x="0" y="387" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Yoshimuraya (Iekei Ramen)</text>
+          <circle cx="275" cy="383" r="5" fill="#1F5F4A"/><circle cx="365" cy="383" r="5" fill="#1F5F4A"/><circle cx="455" cy="383" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="383" r="5" fill="#1F5F4A"/>
+          <text x="615" y="387" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Cash only</text>
+        </g>
+        <g class="row-g"><title>Gyokusentei Honten (Sanma-men): Closed Tue</title>
+          <text x="0" y="408" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Gyokusentei (Sanma-men)</text>
+          <circle cx="275" cy="404" r="5" fill="#1F5F4A"/><circle cx="365" cy="404" r="5" fill="#1F5F4A"/><circle cx="455" cy="404" r="5" fill="#1F5F4A"/><circle cx="545" cy="404" r="5" fill="none" stroke="#A63326" stroke-width="2"/>
+          <text x="615" y="408" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Cash only</text>
+        </g>
+        <g class="row-g"><title>Golden Motsu (Sakuragicho): Open daily</title>
+          <text x="0" y="429" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Golden Motsu (Bonus Bar)</text>
+          <circle cx="275" cy="425" r="5" fill="#1F5F4A"/><circle cx="365" cy="425" r="5" fill="#1F5F4A"/><circle cx="455" cy="425" r="5" fill="#1F5F4A"/><circle cx="545" cy="425" r="5" fill="#1F5F4A"/>
+          <text x="615" y="429" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Walk-in</text>
+        </g>
+        <g class="row-g"><title>Center Grill (Sakuragicho): Closed Mon &amp; 1st/3rd Tue (Feb 23 is 4th Tue)</title>
+          <text x="0" y="450" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Center Grill (Bonus Yoshoku)</text>
+          <circle cx="275" cy="446" r="5" fill="#1F5F4A"/><circle cx="365" cy="446" r="5" fill="#1F5F4A"/><circle cx="455" cy="446" r="5" fill="none" stroke="#A63326" stroke-width="2"/><circle cx="545" cy="446" r="5" fill="#1F5F4A"/>
+          <text x="615" y="450" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Cash/PayPay</text>
+        </g>
+
+        <line x1="0" y1="460" x2="720" y2="460" stroke="#111316" stroke-width="1"/>
+        <text x="0" y="478" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">*Tue, Feb 23, 2027 is Emperor's Birthday (national holiday). Blue dot = confirm holiday hours or exhibition schedule before going.</text>
+      </svg>
+      <figcaption>Derived from regular weekly closed days on official Japanese sites. Shaded column shows why Monday, Feb 22 works best for Yokohama or Minami-Machida.</figcaption>
+    </figure>
+  </section>
+
+  <!-- Snoopy Selection -->
+  <section class="sec">
+    <h2>Snoopy &amp; PEANUTS: pick your level of devotion</h2>
+    <div class="opt-grid-2">
+      <div class="opt">
+        <h3><a href="https://www.snoopymuseum.tokyo/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Snoopy Museum Tokyo ↗</a></h3>
+        <span class="jp">スヌーピーミュージアム · Full half-day museum + café</span>
+        <p class="opt-best">Choose this for the full, once-per-trip Snoopy experience.</p>
+        <div class="meta-line"><span class="price">¥2,000 adv / ¥2,200 door</span><span class="ok">Open Sat–Tue</span><span>Book advance</span></div>
+        <p>Only official Charles M. Schulz satellite museum; ~35 min express from Shibuya. Monthly closure is Feb 16, so all 4 of your dates work. 10:00–18:00 (19:00 Sat–Sun/Hol).</p>
+        <p class="addr">〒194-0004 東京都町田市鶴間3-1-4 (Minami-Machida Grandberry Park Sta., 4 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.peanutscafe.jp/shoplist/sunny-side-kitchen/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">PEANUTS Cafe SUNNY SIDE kitchen ↗</a></h3>
+        <span class="jp">原宿 WITH HARAJUKU B2F · Themed café</span>
+        <p class="opt-best">Choose this for Snoopy pancakes without leaving central Tokyo.</p>
+        <div class="meta-line"><span class="price">¥2,000–3,500</span><span class="ok">Open Sat–Tue</span><span>Book online</span></div>
+        <p>5 comic-era concept rooms &amp; Harajuku-exclusive drinks, 9:00–21:30. Entrance is on <strong>B2F</strong> (easy to walk past on street level).</p>
+        <p class="addr">〒150-0001 東京都渋谷区神宮前1-14-30 WITH HARAJUKU B2F (Meiji-Jingumae Exit 2, 1 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://town.snoopy.co.jp/shoplist/shop01" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Snoopy Town Shop Tokyo Station ↗</a></h3>
+        <span class="jp">東京駅一番街 · Expanded flagship (reopened Dec 4, 2026)</span>
+        <p class="opt-best">Choose this for effortless shopping + Stationmaster exclusives.</p>
+        <div class="meta-line"><span class="price">Free entry</span><span class="ok">Open Sat–Tue</span><span>Walk-in</span></div>
+        <p>Freshly expanded ~68.85 m² store inside Character Street (10:00–20:30). Best quick stop right next to Marunouchi/IMT.</p>
+        <p class="addr">〒100-0005 東京都千代田区丸の内1-9-1 東京駅一番街 B1F (Yaesu Central Gate)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://town.snoopy.co.jp/shoplist/shop04" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Snoopy Town Shop Yokohama Minato Mirai ↗</a></h3>
+        <span class="jp">みなとみらい東急スクエア④ 2F · Largest in Japan</span>
+        <p class="opt-best">Choose this for Yokohama night-view &amp; sailor exclusives.</p>
+        <div class="meta-line"><span class="price">Free entry</span><span class="ok">Open Sat–Tue</span><span>Walk-in</span></div>
+        <p>Largest floor area nationwide (11:00–20:00). Note: old guides still call this mall "Queen's Square [at!]".</p>
+        <p class="addr">〒220-0012 横浜市西区みなとみらい2-3-4 東急スクエア④ 2F (Minatomirai Sta., 1 min)</p>
+      </div>
+    </div>
+    <p class="alert-note"><strong>Skip outdated blog traps:</strong> Both <em>PEANUTS Cafe Nakameguro</em> (closed Aug 2024) and <em>PEANUTS DINER Yokohama</em> (closed Jan 2023) are permanently closed.</p>
+  </section>
+
+  <!-- Tokyo Sights Selection -->
+  <section class="sec">
+    <h2>Tokyo sights: pick 2–3 by vibe</h2>
+    <p class="measure" style="font-size: 14px; color: var(--mute);">Four of the five close Monday, Feb 22—save them for Sat 20, Sun 21, or Tue 23.</p>
+    <div class="opt-grid-3">
+      <div class="opt">
+        <h3><a href="https://www.intermediatheque.jp/ja/calendar" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Intermediatheque (IMT) ↗</a></h3>
+        <span class="jp">インターメディアテク · Marunouchi</span>
+        <p class="opt-best">Best free rainy-day or Station-area stop.</p>
+        <div class="meta-line"><span class="price">Free</span><span class="no">Closed Mon 22</span></div>
+        <p>135+ years of Univ. of Tokyo skeletons &amp; specimens inside KITTE. 11:00–18:00 (Fri/Sat 20:00). No flash, video, or ink pens.</p>
+        <p class="addr">〒100-0005 千代田区丸の内2-7-2 KITTE 2・3F (Tokyo Sta. 1 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.nezu-muse.or.jp/jp/visit/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Nezu Museum ↗</a></h3>
+        <span class="jp">根津美術館 · Minami-Aoyama</span>
+        <p class="opt-best">Best quiet art + garden café oasis.</p>
+        <div class="meta-line"><span class="price">¥1,400 online</span><span class="no">Closed Mon 22</span></div>
+        <p>East Asian art &amp; glass-walled NEZUCAFÉ (food L.O. 15:00). 10:00–17:00. Book online timed entry to save ¥200 and skip lines.</p>
+        <p class="addr">〒107-0062 港区南青山6-5-1 (Omotesando Exit A5, 8 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.tokyo-park.or.jp/park/hama-rikyu/index.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Hamarikyu Gardens ↗</a></h3>
+        <span class="jp">浜離宮恩賜庭園 · Shiodome</span>
+        <p class="opt-best">Best peaceful matcha-and-skyline stroll.</p>
+        <div class="meta-line"><span class="price">¥300 + ¥1,200 tea</span><span class="ok">Open all 4 days</span></div>
+        <p>Tokyo's last seawater tidal pond. 9:00–17:00 (Nakajima-no-Ochaya teahouse L.O. 16:30). Walk-in, IC/cards accepted.</p>
+        <p class="addr">〒104-0046 中央区浜離宮庭園1-1 (Tsukijishijo A1, 7 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://koganeyu.com/tokyo" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Koganeyu Tokyo ↗</a></h3>
+        <span class="jp">黄金湯 東京店 · Kinshicho</span>
+        <p class="opt-best">Best local evening unwind (tattoo-friendly).</p>
+        <div class="meta-line"><span class="price">¥600 bath</span><span class="no">Closed Mon 22</span></div>
+        <p>Architect-renovated 1932 sento with sauna &amp; craft beer bar. 6:00–9:00 / 11:00–24:30. Bath fee is cash/PayPay only.</p>
+        <p class="addr">〒130-0012 墨田区太平4-14-6 (Kinshicho N. Exit, 6 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.teien-art-museum.ne.jp/visit/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Teien Art Museum ↗</a></h3>
+        <span class="jp">東京都庭園美術館 · Shirokanedai</span>
+        <p class="opt-best">Only pick if an exhibition is running.</p>
+        <div class="meta-line"><span class="price">¥200 garden</span><span class="no">Closed Mon 22</span></div>
+        <p>1933 Art Deco former imperial home (10:00–18:00; restaurant closed until Mar 31, 2027). Check official site for Feb 2027 exhibits.</p>
+        <p class="addr">〒108-0071 港区白金台5-21-9 (Shirokanedai Exit 1, 6 min)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Yokohama Sights Selection -->
+  <section class="sec">
+    <h2>Yokohama sights: one easy walkable loop</h2>
+    <p class="measure" style="font-size: 14px; color: var(--mute);">All five are <strong>open on Monday, Feb 22</strong> and sit along a flat rail spine between Bashamichi, Noge, and Yamate.</p>
+    <div class="opt-grid-3">
+      <div class="opt">
+        <h3><a href="https://hoshinoresorts.com/ja/hotels/omo5yokohamabashamichi/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Kitanaka Knot 46F Deck ↗</a></h3>
+        <span class="jp">OMO5横浜馬車道 · Bashamichi</span>
+        <p class="opt-best">Best sky view (replaces closed Landmark 69F).</p>
+        <div class="meta-line"><span class="price">Free</span><span class="ok">Open all 4 days</span></div>
+        <p>Reopened Jan 2026, 360° harbor views, 9:00–22:00. No tripods or outside food; look for subtle brick-pillared "OMO5" entrance.</p>
+        <p class="addr">〒231-0003 横浜市中区北仲通5-57-2 46F (Bashamichi Exit 2)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://bankparkyokohama.jp/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">BankPark YOKOHAMA ↗</a></h3>
+        <span class="jp">旧第一銀行横浜支店 · Bashamichi</span>
+        <p class="opt-best">Best design, craft &amp; coffee stop.</p>
+        <div class="meta-line"><span class="price">Free entry</span><span class="ok">Open all 4 days</span></div>
+        <p>Late-2025 cultural hub in a restored 1929 bank. Sun–Thu 11:00–19:00, Fri/Sat 22:00. No diaper room inside (use City Hall).</p>
+        <p class="addr">〒231-8315 横浜市中区本町6-50-1 低層棟 (Bashamichi Exit 1b)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.hama-midorinokyokai.or.jp/yamate-seiyoukan/gaikoukan/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">The Home of a Diplomat ↗</a></h3>
+        <span class="jp">外交官の家 · Yamate Italian Garden</span>
+        <p class="opt-best">Best historic architecture &amp; hillside view.</p>
+        <div class="meta-line"><span class="price">Free</span><span class="ok">Open all 4 days</span></div>
+        <p>1910 Victorian mansion with stained glass, 9:30–17:00 (4th Wed closure is Feb 24). Indoor photography is prohibited.</p>
+        <p class="addr">〒231-0862 横浜市中区山手町16 (JR Ishikawacho, 5 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.yokohama-jyubankan.co.jp/about/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Bashamichi Jyubankan ↗</a></h3>
+        <span class="jp">馬車道十番館 本店 · Kannai</span>
+        <p class="opt-best">Best classic red-brick café &amp; pudding.</p>
+        <div class="meta-line"><span class="price">¥1,000–2,500</span><span class="ok">Walk-in 1F café</span></div>
+        <p>Order the square <em>Royal Pudding</em> (¥1,500–1,650), 10:00–21:00. Skip the self-service museum branch.</p>
+        <p class="addr">〒231-0014 横浜市中区常盤町5-67 1F (Kannai Exit 9, 1–2 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.noge-miyakobashi.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Noge Miyakobashi Shotengai ↗</a></h3>
+        <span class="jp">野毛都橋商店街 · Sakuragicho</span>
+        <p class="opt-best">Best atmospheric Showa twilight stroll.</p>
+        <div class="meta-line"><span class="price">Free walk</span><span class="ok">Evening bars</span></div>
+        <p>Curved 1964 riverfront arcade with ~60 tiny independent bars along Ooka River. Great for photos or one quick drink.</p>
+        <p class="addr">〒231-0064 横浜市中区宮川町1-8先 (Sakuragicho, 5 min)</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://zounohana.com/access/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">ZOU-NO-HANA TERRACE ↗</a></h3>
+        <span class="jp">象の鼻テラス · Bonus waterfront walk</span>
+        <p class="opt-best">Best quiet breakwater break between piers.</p>
+        <div class="meta-line"><span class="price">Free</span><span class="ok">10:00–18:00 daily</span></div>
+        <p>Low-key park &amp; terrace connecting Red Brick and Osanbashi without mall crowds.</p>
+        <p class="addr">〒231-0002 横浜市中区海岸通1丁目 (Nihon-odori Exit 1, 3 min)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Food Selector by Budget Tier -->
+  <section class="sec">
+    <h2>Where to eat: grouped by budget &amp; commitment</h2>
+    <p class="measure" style="font-size: 14px; color: var(--mute);">Every pick is a Japanese-ranked benchmark (Tabelog Hyakumeiten, originals, or local favorites)—zero barkers, buffets, or chain imitations.</p>
+
+    <figure style="margin-top: 16px;">
+      <p class="fig-title">Most flagship Tokyo &amp; Yokohama meals stay under ¥3,000 unless you book a yakitori course</p>
+      <svg viewBox="0 0 700 328" width="100%" role="img" aria-label="Budget comparison across key Tokyo and Yokohama restaurants">
+        <line x1="215" y1="26" x2="215" y2="278" stroke="#111316" stroke-width="1"/>
+        <line x1="305" y1="26" x2="305" y2="278" stroke="#D5DBE3" stroke-width="1"/>
+        <line x1="395" y1="26" x2="395" y2="278" stroke="#D5DBE3" stroke-width="1"/>
+        <line x1="485" y1="26" x2="485" y2="278" stroke="#D5DBE3" stroke-width="1"/>
+        <line x1="575" y1="26" x2="575" y2="278" stroke="#D5DBE3" stroke-width="1"/>
+        <text x="215" y="298" text-anchor="middle" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥0</text>
+        <text x="305" y="298" text-anchor="middle" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥3k</text>
+        <text x="395" y="298" text-anchor="middle" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥6k</text>
+        <text x="485" y="298" text-anchor="middle" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥9k</text>
+        <text x="575" y="298" text-anchor="middle" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥12k</text>
+        <text x="430" y="320" text-anchor="middle" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Per-person range (JPY; Indigo = Tokyo, Vermilion = Yokohama)</text>
+
+        <g class="row-g"><title>Gyokusentei: ~¥1,000 (Sanma-men)</title><text x="205" y="46" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Gyokusentei (Yokohama)</text><circle cx="245" cy="42" r="5" fill="#A63326"/><text x="256" y="46" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">~¥1k</text></g>
+        <g class="row-g"><title>Yoshimuraya: ¥890–¥2,000 (Iekei)</title><text x="205" y="69" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Yoshimuraya (Yokohama)</text><rect x="242" y="62" width="33" height="6" rx="3" fill="#A63326"/><text x="283" y="69" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥890–2k</text></g>
+        <g class="row-g"><title>Kanda Matsuya / Café de L'Ambre / Shatenki: ¥1,000–¥2,000</title><text x="205" y="92" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Matsuya · L'Ambre · Shatenki</text><rect x="245" y="85" width="30" height="6" rx="3" fill="#1B3B6F"/><text x="283" y="92" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥1k–2k</text></g>
+        <g class="row-g"><title>Ginza Hachigou: ¥1,200–¥2,200 (Tanrei ramen)</title><text x="205" y="115" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Ginza Hachigou (Tokyo)</text><rect x="251" y="108" width="30" height="6" rx="3" fill="#1B3B6F"/><text x="289" y="115" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥1.2k–2.2k</text></g>
+        <g class="row-g"><title>Rengatei: ¥1,000–¥2,999 (Yoshoku)</title><text x="205" y="138" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Rengatei (Tokyo)</text><rect x="245" y="131" width="60" height="6" rx="3" fill="#1B3B6F"/><text x="313" y="138" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥1k–3k</text></g>
+        <g class="row-g"><title>Ponchiken: ¥1,500 lunch – ¥3,000 dinner (Tonkatsu)</title><text x="205" y="161" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Ponchiken (Tokyo)</text><rect x="260" y="154" width="45" height="6" rx="3" fill="#1B3B6F"/><text x="313" y="161" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥1.5k–3k</text></g>
+        <g class="row-g"><title>Hotel New Grand The Cafe: ¥2,500–¥7,500 (Historic Yoshoku)</title><text x="205" y="184" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Hotel New Grand (Yokohama)</text><rect x="290" y="177" width="150" height="6" rx="3" fill="#A63326"/><text x="448" y="184" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥2.5k–7.5k</text></g>
+        <g class="row-g"><title>Isehiro Kyobashi: ¥1,800 lunch don – ¥11,000 dinner course</title><text x="205" y="207" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Isehiro Kyobashi (Tokyo)</text><rect x="269" y="200" width="276" height="6" rx="3" fill="#1B3B6F"/><text x="553" y="207" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥1.8k–11k</text></g>
+        <g class="row-g"><title>Ribatei: ¥10,000–¥14,999 dinner course (off-chart right capped at ¥14k)</title><text x="205" y="230" text-anchor="end" font-size="12.5" fill="#22262C" font-family="Plus Jakarta Sans, sans-serif">Ribatei Dinner (Yokohama)</text><rect x="515" y="223" width="120" height="6" rx="3" fill="#A63326"/><text x="642" y="230" font-family="Google Sans Code, monospace" font-size="12" fill="#4A515B">¥10–15k</text></g>
+        <text x="0" y="262" font-size="12" fill="#4A515B" font-family="Plus Jakarta Sans, sans-serif">Bonus casual Yokohama picks: Center Grill (~¥1k–1.5k) and Golden Motsu standing bar (~¥1.5k–3k).</text>
+      </svg>
+    </figure>
+
+    <div class="sub-rule"><h3>Everyday icons (under ¥2,200)</h3><span>Quick meals, morning congee &amp; coffee</span></div>
+    <div class="opt-grid-3">
+      <div class="opt">
+        <h3><a href="https://katsumoto-japan.com/ginza_hachigou.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Ginza Hachigou ↗</a></h3>
+        <span class="jp">銀座 八五 · Tokyo · Tanrei Ramen</span>
+        <div class="meta-line"><span class="price">¥1,200–2,200</span><span class="no">Mon off</span></div>
+        <p>Clear duck/chicken/scallop broth (Tabelog 3.95). 11:00 walk-in or TableCheck (12:00–16:00). Order <em>Special Chuka Soba</em>.</p>
+        <p class="addr">〒104-0061 中央区銀座3-14-2 第一はなぶさビル1F</p>
+      </div>
+      <div class="opt">
+        <h3><a href="http://www.kanda-matsuya.jp/index-01.htm" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Kanda Matsuya Honten ↗</a></h3>
+        <span class="jp">神田まつや 本店 · Tokyo · Edo Soba</span>
+        <div class="meta-line"><span class="price">¥1,000–1,999</span><span class="no">Sun/Mon off</span></div>
+        <p>Est. 1884 classic. <strong>Cash only</strong>, no booking. Order <em>seiro</em> or <em>ten-nanban</em>; Sat/Hol till 19:30.</p>
+        <p class="addr">〒101-0041 千代田区神田須田町1-13</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://retty.me/area/PRE13/ARE2/SUB201/100000454457/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Café de L'Ambre ↗</a></h3>
+        <span class="jp">カフェ・ド・ランブル · Tokyo · Coffee</span>
+        <div class="meta-line"><span class="price">¥1,000–2,000</span><span class="no">Mon off</span></div>
+        <p>Legendary coffee-only <em>junkissa</em> (est. 1948). <strong>No food, no cards</strong> (cash/PayPay). Order aged-bean nel-drip.</p>
+        <p class="addr">〒104-0061 中央区銀座8-10-15 SBM BLDG 1F</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://thisisyokohama.com/2026/12/19/yoshimuraya-iekei-ramen-yokohama/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Yoshimuraya ↗</a></h3>
+        <span class="jp">家系総本山 吉村家 · Yokohama · Iekei</span>
+        <div class="meta-line"><span class="price">¥890–2,000</span><span class="no">Mon off</span></div>
+        <p>1974 originator of Iekei ramen. <strong>Cash-only</strong> ticket machine; 1h+ weekend waits. Order "all normal" first time.</p>
+        <p class="addr">〒220-0073 横浜市西区岡野1-6-4</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://thisisyokohama.com/2026/12/14/gyokusentei-isezakicho-sanmamen/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Gyokusentei Honten ↗</a></h3>
+        <span class="jp">玉泉亭 本店 · Yokohama · Sanma-men</span>
+        <div class="meta-line"><span class="price">~¥1,000</span><span class="no">Tue off</span></div>
+        <p>Classic neighborhood Chinese, birthplace of piping-hot bean-sprout <em>sanma-men</em>. <strong>Cash only</strong>.</p>
+        <p class="addr">横浜市中区伊勢佐木町5-127</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.shatenki-nigouten.co.jp/view/page/chinatown" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Shatenki Nigouten ↗</a></h3>
+        <span class="jp">謝甜記 貮号店 · Yokohama · Congee</span>
+        <div class="meta-line"><span class="price">¥1,000–2,000</span><span class="ok">Open Sat–Tue</span></div>
+        <p>Chinatown Cantonese congee icon (skip buffet barkers). Morning slots easiest; closed 15:00–17:00 break.</p>
+        <p class="addr">横浜市中区山下町189-9</p>
+      </div>
+    </div>
+
+    <div class="sub-rule"><h3>Classic sit-down &amp; splurge dinners</h3><span>Book ahead for evening yakitori</span></div>
+    <div class="opt-grid-3">
+      <div class="opt">
+        <h3><a href="https://r.gnavi.co.jp/j129m80j0000/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Ponchiken ↗</a></h3>
+        <span class="jp">ポンチ軒 · Tokyo · Low-temp Tonkatsu</span>
+        <div class="meta-line"><span class="price">¥1.5k lun / ¥3k din</span><span class="no">Sun off</span></div>
+        <p>Tabelog Hyakumeiten regular. 20 seats; order <em>Tokuhire</em> pork fillet set. Open Monday, Feb 22.</p>
+        <p class="addr">〒101-0052 千代田区神田小川町2-8 扇ビル1F</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://magazine.tabelog.com/articles/235108" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Rengatei ↗</a></h3>
+        <span class="jp">煉瓦亭 · Tokyo · Historic Yoshoku</span>
+        <div class="meta-line"><span class="price">¥1,000–2,999</span><span class="no">Sun off</span></div>
+        <p>Est. 1895 birthplace of Japanese pork cutlet &amp; omurice. 110 seats, walk-in friendly; open Mon &amp; holidays.</p>
+        <p class="addr">〒104-0061 中央区銀座3-5-16</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.hotel-newgrand.co.jp/the-cafe/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Hotel New Grand The Cafe ↗</a></h3>
+        <span class="jp">ザ・カフェ · Yokohama · Historic Yoshoku</span>
+        <div class="meta-line"><span class="price">¥2.5k–7.5k</span><span class="ok">Open Sat–Tue</span></div>
+        <p>True birthplace of Seafood Doria, Neapolitan &amp; Pudding à la Mode. 11–14:00 requires 1 meal/person.</p>
+        <p class="addr">〒231-8520 横浜市中区山下町10 本館1F</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.isehiro.co.jp/honten/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Isehiro Kyobashi Honten ↗</a></h3>
+        <span class="jp">伊勢廣 京橋本店 · Tokyo · Yakitori</span>
+        <div class="meta-line"><span class="price">¥1.8k lun / ¥11k din</span><span class="no">Sun/Tue off</span></div>
+        <p>2026 Hyakumeiten (est. 1921). Mon lunch cuts the cost ~80%; Sat Feb 20 is dinner-only course (reserve).</p>
+        <p class="addr">〒104-0031 中央区京橋1-4-9</p>
+      </div>
+      <div class="opt">
+        <h3><a href="https://www.hotpepper.jp/strJ000210632/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-bottom:1px solid var(--hair);">Ribatei (Main Shop) ↗</a></h3>
+        <span class="jp">里葉亭 · Yokohama · Yakitori Dinner</span>
+        <div class="meta-line"><span class="price">¥10k–14.9k</span><span class="ok">Open Sat–Tue</span></div>
+        <p>70+ yr Fukutomicho institution (Tabelog 3.94). <strong>Reserve ahead</strong>; do not confuse with Tsuruyacho branch.</p>
+        <p class="addr">〒231-0043 横浜市中区福富町仲通3-2</p>
+      </div>
+      <div class="opt">
+        <h3>Noge bonus pair</h3>
+        <span class="jp">ゴールデンもつ &amp; センターグリル · Sakuragicho</span>
+        <div class="meta-line"><span class="price">¥1k–3k</span><span>Walk-in</span></div>
+        <p><strong>Golden Motsu</strong> (open daily, Pio City B2F): standing bar w/ draft Hoppy. <strong>Center Grill</strong> (Mon off): budget Neapolitan.</p>
+        <p class="addr">桜木町1-1 ぴおシティB2F / 花咲町1-9</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sources -->
+  <section class="sec">
+    <h2>Sources</h2>
+    <p style="font-size: 13px; color: var(--mute); margin: 0;">Verified exclusively from official Japanese sites, municipal tourism boards, Tabelog/Retty/Gurunavi, and local Japanese guides. Check holiday-eve hours for Tue, Feb 23, 2027 (Emperor's Birthday) directly before dining.</p>
+    <ol class="sources-list">
+      <li><a href="https://www.snoopymuseum.tokyo/" target="_blank" rel="noopener noreferrer">スヌーピーミュージアム 公式サイト</a></li>
+      <li><a href="https://www.peanutscafe.jp/shoplist/sunny-side-kitchen/" target="_blank" rel="noopener noreferrer">PEANUTS Cafe SUNNY SIDE kitchen 公式</a></li>
+      <li><a href="https://www.peanutscafe.jp/news/topics/3396/" target="_blank" rel="noopener noreferrer">PEANUTS Cafe 中目黒 閉店のお知らせ</a></li>
+      <li><a href="https://prtimes.jp/main/html/rd/p/000000413.000001117.html" target="_blank" rel="noopener noreferrer">スヌーピータウンショップ東京駅店 リニューアル (PR TIMES)</a></li>
+      <li><a href="https://town.snoopy.co.jp/shoplist/shop04" target="_blank" rel="noopener noreferrer">スヌーピータウンショップ横浜みなとみらい店 公式</a></li>
+      <li><a href="https://www.peanutscafe.jp/news/topics/2545/" target="_blank" rel="noopener noreferrer">PEANUTS DINER 横浜 閉店のお知らせ</a></li>
+      <li><a href="https://www.intermediatheque.jp/ja/calendar" target="_blank" rel="noopener noreferrer">インターメディアテク 公式利用案内</a></li>
+      <li><a href="https://www.nezu-muse.or.jp/jp/visit/" target="_blank" rel="noopener noreferrer">根津美術館 公式利用案内</a></li>
+      <li><a href="https://koganeyu.com/tokyo" target="_blank" rel="noopener noreferrer">黄金湯 東京店 公式サイト</a></li>
+      <li><a href="https://www.teien-art-museum.ne.jp/visit/" target="_blank" rel="noopener noreferrer">東京都庭園美術館 公式利用案内</a></li>
+      <li><a href="https://www.tokyo-park.or.jp/park/hama-rikyu/index.html" target="_blank" rel="noopener noreferrer">東京都公園協会 浜離宮恩賜庭園</a></li>
+      <li><a href="https://bankparkyokohama.jp/" target="_blank" rel="noopener noreferrer">BankPark YOKOHAMA 公式</a></li>
+      <li><a href="https://hoshinoresorts.com/ja/hotels/omo5yokohamabashamichi/" target="_blank" rel="noopener noreferrer">星野リゾート OMO5横浜馬車道 公式</a></li>
+      <li><a href="https://yokohama-landmark.jp/skygarden/" target="_blank" rel="noopener noreferrer">横浜ランドマークタワー スカイガーデン休止案内</a></li>
+      <li><a href="https://www.hama-midorinokyokai.or.jp/yamate-seiyoukan/gaikoukan/" target="_blank" rel="noopener noreferrer">外交官の家 公式サイト</a></li>
+      <li><a href="https://www.yokohama-jyubankan.co.jp/about/" target="_blank" rel="noopener noreferrer">馬車道十番館 公式サイト</a></li>
+      <li><a href="https://www.noge-miyakobashi.com/" target="_blank" rel="noopener noreferrer">野毛都橋商店街 公式</a></li>
+      <li><a href="https://zounohana.com/access/" target="_blank" rel="noopener noreferrer">象の鼻テラス 公式</a></li>
+      <li><a href="https://www.tablecheck.com/ja/shops/ginza-hachigou/reserve" target="_blank" rel="noopener noreferrer">銀座 八五 TableCheck 予約</a></li>
+      <li><a href="https://r.gnavi.co.jp/j129m80j0000/" target="_blank" rel="noopener noreferrer">楽天ぐるなび ポンチ軒</a></li>
+      <li><a href="http://www.kanda-matsuya.jp/index-01.htm" target="_blank" rel="noopener noreferrer">神田まつや 本店 公式</a></li>
+      <li><a href="https://magazine.tabelog.com/articles/235108" target="_blank" rel="noopener noreferrer">食べログマガジン 煉瓦亭</a></li>
+      <li><a href="https://www.isehiro.co.jp/honten/" target="_blank" rel="noopener noreferrer">京橋 伊勢廣 本店 公式</a></li>
+      <li><a href="https://retty.me/area/PRE13/ARE2/SUB201/100000454457/" target="_blank" rel="noopener noreferrer">Retty カフェ・ド・ランブル</a></li>
+      <li><a href="https://thisisyokohama.com/2026/12/19/yoshimuraya-iekei-ramen-yokohama/" target="_blank" rel="noopener noreferrer">家系総本山 吉村家 (Dec 2026)</a></li>
+      <li><a href="https://thisisyokohama.com/2026/12/14/gyokusentei-isezakicho-sanmamen/" target="_blank" rel="noopener noreferrer">玉泉亭 本店 サンマーメン (Dec 2026)</a></li>
+      <li><a href="https://www.shatenki-nigouten.co.jp/view/page/chinatown" target="_blank" rel="noopener noreferrer">謝甜記 貮号店 公式</a></li>
+      <li><a href="https://www.hotel-newgrand.co.jp/the-cafe/" target="_blank" rel="noopener noreferrer">ホテルニューグランド ザ・カフェ 公式</a></li>
+      <li><a href="https://www.hotpepper.jp/strJ000210632/" target="_blank" rel="noopener noreferrer">ホットペッパーグルメ 里葉亭</a></li>
+      <li><a href="https://1000bero.net/ma_pio2023/" target="_blank" rel="noopener noreferrer">1000bero ゴールデンもつ</a></li>
+      <li><a href="https://r.gnavi.co.jp/a191800/" target="_blank" rel="noopener noreferrer">楽天ぐるなび センターグリル</a></li>
+    </ol>
+  </section>
+
+</main>
+</body>
+</html>
