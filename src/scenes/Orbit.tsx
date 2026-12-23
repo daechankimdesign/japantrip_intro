@@ -19,7 +19,7 @@ export function Orbit({ s, tr, fit, box, down, pulled, falling }: Props) {
   const out = (v: string) => (wide ? tr(v) : 'none');
 
   return (
-    <section aria-hidden={!here} class="fill" style={{ visibility: visible ? 'visible' : 'hidden', transition: tr(step === 5 && s.dive ? 'visibility 0s 1.2s' : 'none') }}>
+    <section aria-hidden={!here} class="fill" style={{ visibility: visible ? 'visible' : 'hidden', transition: tr(step === 5 && s.dive ? 'visibility 0s 1s' : 'none') }}>
       <div class="origin" style={box}>
         <div class="origin art" style={{ transform: orbitAt(e), transition: tr(falling(step >= 5 ? 1 : 0)) }}>
           <div class="origin art" style={{ transform: wide || step > 2 ? 'translate(0px, 0px) scale(1)' : 'translate(-185px, -1708px) scale(5)', transition: out('transform 3.6s cubic-bezier(.6,0,.12,1)') }}>

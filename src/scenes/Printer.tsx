@@ -1,82 +1,93 @@
+import { useEffect, useRef } from 'preact/hooks';
 import type { Fit } from '../geo';
-import { JET } from '../motion';
-import type { Drag, Reveal, State } from '../Reveal';
+import { capture, isCalm, scaleOf } from '../motion';
+import { inkReady, Painter, PASS, printPass, ROOM, Sheet } from '../paper';
+import type { Reveal, State } from '../Reveal';
 import type { Trip } from '../trip';
 
-/** The stub: its size, and how far it is pulled before the paper gives. */
-export const STUB = { w: 306, gives: 54 };
+/** The kiosk wall on the left, and how much of the ticket's blank margin stays in its slot. */
+const WALL = 20, KEPT = 7, PEEK = 30;
 
-// Small teeth where the stub tears off, shared by both edges.
-let teeth = '', back = '';
-for (let x = 0; x <= STUB.w; x += 4.5) {
-  const y = Math.round(x / 4.5) % 2 ? 1.8 : 0;
-  teeth += `${x ? 'L' : ''}${x} ${y}`;
-  back = `L${x} ${300 + y}${back}`;
-}
-const EDGE_STUB = `M${teeth}L306 2V130Q306 146 290 146H16Q0 146 0 130Z`, EDGE_BODY = `M0 -30H306V300${back}Z`;
-let bars = '';
-for (let i = 0, x = 20; ; i++) {
-  const w = [1.4, 2.6, 1.4, 4, 2, 1.4, 3.2][(i * 5 + (i >> 2)) % 7];
-  if (x + w > 286) break;
-  bars += `M${x.toFixed(1)} 64h${w}v58h-${w}z`;
-  x += w + [1.6, 2.4, 1.6, 3.4, 1.8][(i * 3 + (i >> 1)) % 5];
+function Pass({ app, s, trip, scale, pull }: { app: Reveal; s: State; trip: Trip; scale: number; pull: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null), sheet = useRef<Sheet>(), finger = useRef<{ x: number; y: number; k: number } | null>(null);
+  const paper = (sheet.current ??= new Sheet()), live = useRef({ s, app });
+  live.current = { s, app };
+
+  useEffect(() => {
+    const el = canvas.current!, dpr = Math.min(3, devicePixelRatio || 1), sharp = Math.max(1, Math.min(4, scale * dpr));
+    const painter = new Painter(el, sharp), show = () => painter.draw(paper, live.current.s.torn && isCalm());
+    let frame = 0, last = 0, on = true;
+    painter.setArt(printPass(trip, sharp));
+    if (pull) paper.pose(pull);
+    show();
+    inkReady().then(() => { if (on) { painter.setArt(printPass(trip, sharp)); show(); } });
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const { s: now_, app: a } = live.current, dt = Math.min(0.033, (now - last) / 1000 || 0.016);
+      last = now;
+      if (now_.step !== 1 || pull) return;
+      const loose = paper.free;
+      paper.step(dt, !isCalm());
+      if (paper.free && !loose) navigator.vibrate?.(18);
+      if (paper.gone && !now_.torn) a.tear(true);
+      show();
+    };
+    frame = requestAnimationFrame(tick);
+    return () => { on = false; cancelAnimationFrame(frame); painter.dispose(); };
+  }, []);
+  useEffect(() => { if (s.torn && !paper.free) paper.tearAlone(); }, [s.torn]);
+
+  const down = (e: PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    // Not while the camera is still moving in: the paper would slip under the finger.
+    if (s.step !== 1 || s.torn || paper.gone || el.closest('.desk')!.getAnimations({ subtree: true }).length) return;
+    const b = el.getBoundingClientRect(), k = scaleOf(el, PASS.w), stage = el.closest('.stage')!.getBoundingClientRect();
+    finger.current = { x: e.clientX, y: e.clientY, k };
+    capture(e);
+    paper.grab((e.clientX - b.left) / k, (e.clientY - b.top) / k, (Math.min(innerWidth, stage.right) - e.clientX) / k);
+  };
+  const move = (e: PointerEvent) => { const f = finger.current; if (f) paper.move((e.clientX - f.x) / f.k, (e.clientY - f.y) / f.k); };
+  const up = () => { if (finger.current) { finger.current = null; paper.drop(); } };
+
+  const t = trip.there, facts = [trip.passenger, `${t.fromCity} to ${t.toCity}`, t.code && `flight ${t.code}`, t.date, t.departs, t.gate && `gate ${t.gate}`, t.seat && `seat ${t.seat}`].filter(Boolean).join(', ');
+  return (
+    <>
+      <canvas ref={canvas} role="img" aria-label={`Jeju Air boarding pass: ${facts}`} class="pass-paper" style={{ left: -ROOM.left, top: -ROOM.y, width: PASS.w + ROOM.left + ROOM.right, height: PASS.h + ROOM.y * 2 }} />
+      <div
+        class="stub" role="button" tabIndex={s.step === 1 ? 0 : -1} aria-label="Tear off the right tip"
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onKeyDown={(e) => { if (s.step === 1 && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); app.next(); } }}
+      />
+    </>
+  );
 }
 
-/** Until it gives, the stub hinges on its far corner. After that it hangs from the fingertip. */
-function stubAt(g: Drag) {
-  const right = g.gx > STUB.w / 2, px = right ? 0 : STUB.w, lever = Math.max(90, Math.abs(g.gx - px));
-  const a = Math.atan2(Math.max(0, Math.min(g.dy, STUB.gives)), lever) * (right ? 1 : -1), c = Math.cos(a), n = Math.sin(a);
-  const [x, y, dx, dy] = g.free ? [g.gx, g.gy, g.dx, g.dy] : [px, 4, 0, 0];
-  return `translate(${(x + dx - x * c + y * n).toFixed(1)}px, ${(y + dy - x * n - y * c).toFixed(1)}px) rotate(${((a * 180) / Math.PI).toFixed(2)}deg)`;
-}
-
-interface Props { app: Reveal; s: State; tr: (v: string) => string; fit: Fit; trip: Trip }
-export function Printer({ app, s, tr, fit, trip }: Props) {
-  const { step, drag, torn } = s, gone = step > 1, t = trip.there, lamp = step === 0 ? '#34C759' : '#FF9F0A';
+interface Props { app: Reveal; s: State; tr: (v: string) => string; fit: Fit; trip: Trip; pull: number }
+export function Printer({ app, s, tr, fit, trip, pull }: Props) {
+  const { step } = s, gone = step > 1, lamp = step === 0 ? '#34C759' : '#FF9F0A';
+  // As wide as the phone allows, a little above the middle.
+  const size = (fit.w - WALL - 10 + KEPT) / PASS.w, top = Math.max(200, fit.h * 0.45 - (PASS.h * size) / 2);
+  // Once it is out, the camera moves in and follows the ticket's tip, with free space to its right to pull into.
+  const close = Math.max(1, (fit.w * 0.365) / ((PASS.w - PASS.perf) * size)), tip = WALL - 4 + (PASS.w - KEPT) * size, mid = top + (PASS.h * size) / 2;
+  const desk = step === 0 ? 'translate(0px, 0px) scale(1)' : `translate(${(fit.w * 0.76 - tip * close).toFixed(1)}px, ${(Math.max(mid, fit.h * 0.47) - mid * close).toFixed(1)}px) scale(${close.toFixed(4)})`;
+  const inSlot = PEEK - PASS.w, out = -KEPT;
   return (
     <section aria-hidden={gone} class="fill printer" style={{ visibility: gone ? 'hidden' : 'visible', opacity: gone ? 0 : 1, transition: tr('opacity .5s, visibility 0s .5s') }}>
-      <div class="fill" style={{ top: -fit.lift }}>
-        <div class="intro" style={{ opacity: step === 0 ? 1 : 0 }}>
-          <h1>You’re going to&nbsp;Japan</h1>
-          <p>Your ticket is ready to print.</p>
+      {[['You’re going to\u00a0Japan', 'Your ticket is ready to print.'], ['Tear off the tip', s.waiting ? 'One moment' : 'Slide from left to right.']].map(([title, line], i) => (
+        <div key={i} class="intro" aria-hidden={i !== Math.min(step, 1)} aria-live={i ? 'polite' : undefined} style={{ top: Math.max(26, 84 - fit.lift), opacity: i === Math.min(step, 1) ? 1 : 0, transition: tr(`opacity .4s ${step && i ? 2.5 : 0}s`) }}>
+          <h1>{title}</h1><p>{line}</p>
         </div>
-        <div class="machine">
-          <div class="readout"><span aria-live="polite">{s.waiting ? 'One moment' : step === 0 ? 'Ready to print' : 'Tear along the line'}</span><span aria-hidden="true" class="lamp" style={{ background: lamp, boxShadow: `0 0 8px ${lamp}` }} /></div>
-          <div aria-hidden="true" class="slot" />
+      ))}
+      <div class="desk" style={{ transform: desk, transition: tr('transform 1s 1.85s cubic-bezier(.5,0,.15,1)') }}>
+      <div aria-hidden="true" class="wall" style={{ width: WALL }} />
+      <div aria-hidden="true" class="slot" style={{ left: WALL - 9, top: top - 9, height: PASS.h * size + 18 }} />
+      <span aria-hidden="true" class="lamp" style={{ top: top - 30, left: WALL / 2 - 4, background: lamp, boxShadow: `0 0 8px ${lamp}` }} />
+      {/* The ticket slides out of the slot, left to right */}
+      <div class="feed" style={{ left: WALL - 4, top, transform: `scale(${size.toFixed(4)})` }}>
+        <div class="ticket" style={{ transform: `translateX(${step === 0 ? inSlot : out}px)`, transition: tr('transform 1.9s steps(38, end)') }} aria-hidden={step === 0}>
+          <Pass app={app} s={s} trip={trip} scale={size * close * fit.k} pull={pull} />
         </div>
-        {/* The ticket comes out of the slot and hangs over its lower lip */}
-        <div class="feed">
-          <div class="ticket" style={{ transform: `translateY(${step === 0 ? -470 : 0}px)`, transition: tr('transform 2.8s steps(40, end)') }} aria-hidden={step === 0}>
-            <div class="ticket-body">
-              <svg aria-hidden="true" width="306" height="306" viewBox="0 0 306 306" class="origin" style={{ overflow: 'visible' }}>
-                <defs><linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF" /><stop offset="1" stop-color="#FAF9F5" /></linearGradient></defs>
-                <path d={EDGE_BODY} fill="url(#paper)" />
-                <path d="M0 10 H306 V58 H0 Z" fill="#1D2B55" />
-                <path d="M126 128 H180" stroke="#1D2B55" stroke-opacity=".35" stroke-width="1" />
-                <path d={JET} fill="#1D2B55" stroke="#FFFFFF" stroke-width="5" paint-order="stroke" transform="translate(153 128) scale(.62)" />
-                <path d="M20 198.5 H286" stroke="#1D2B55" stroke-opacity=".16" stroke-width="1" />
-              </svg>
-              <div class="ticket-top"><span>Boarding pass</span><span>1 of 1</span></div>
-              <div class="airport" style={{ left: 20 }}><small>From</small><b>{t.from}</b><span>{t.fromCity}</span></div>
-              <div class="airport" style={{ right: 20, alignItems: 'flex-end' }}><small>To</small><b>{t.to}</b><span>{t.toCity}</span></div>
-              <div class="ticket-facts"><div><small>Passenger</small><span>{trip.passenger}</span></div><div><small>Date</small><span>{t.date}</span></div></div>
-            </div>
-            <div
-              class="stub" role="button" tabIndex={step === 1 ? 0 : -1} aria-label="Tear off the stub"
-              onPointerDown={app.stubDown} onPointerMove={app.stubMove} onPointerUp={app.stubUp} onPointerCancel={app.stubUp}
-              onKeyDown={(e) => { if (step === 1 && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); app.next(); } }}
-              style={{
-                transform: torn ? 'translate(60px, 620px) rotate(30deg)' : drag ? stubAt(drag) : 'translate(0px, 0px) rotate(0deg)',
-                transition: s.held ? (drag?.free ? 'transform .06s linear' : 'none') : tr(torn ? 'transform .75s cubic-bezier(.5,0,.9,.5)' : 'transform .45s cubic-bezier(.3,1.5,.5,1)'),
-              }}
-            >
-              <svg aria-hidden="true" width="306" height="146" viewBox="0 0 306 146" class="origin" style={{ overflow: 'visible' }}>
-                <path d={EDGE_STUB} fill="url(#paper)" /><path d={bars} fill="#1D2B55" />
-              </svg>
-              <div class="stub-text"><span>Pull down to tear</span><svg aria-hidden="true" class="nudge" width="18" height="18" viewBox="0 0 18 18"><path d="M9 3 V15 M4 10 L9 15 L14 10" fill="none" stroke="#1D2B55" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
-            </div>
-          </div>
-        </div>
+      </div>
       </div>
     </section>
   );

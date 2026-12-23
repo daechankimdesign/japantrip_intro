@@ -1,7 +1,7 @@
 {
   "passenger": "[HER NAME]",
-  "there": { "code": "[XX 000]", "date": "[DATE]", "from": "ICN", "fromCity": "Seoul", "to": "TYO", "toCity": "Tokyo" },
-  "home": { "code": "[XX 000]", "date": "[RETURN DATE]", "from": "TYO", "departs": "[00:00]", "to": "ICN", "arrives": "[00:00]" },
+  "there": { "code": "[7C 000]", "date": "[DATE]", "departs": "[00:00]", "boards": "[00:00]", "gate": "[00]", "seat": "[00A]", "from": "ICN", "fromCity": "Seoul", "to": "TYO", "toCity": "Tokyo" },
+  "home": { "code": "[7C 000]", "date": "[RETURN DATE]", "from": "TYO", "departs": "[00:00]", "to": "ICN", "arrives": "[00:00]" },
   "stamps": { "incheon": "[DATE]", "tokyo": "[DATE]", "yokohama": "[DATE]" },
   "plan": [
     { "what": "Check out of the hotel", "at": "[00:00]" },
@@ -10,31 +10,35 @@
     { "what": "Land in Seoul", "at": "[00:00]" }
   ],
   "tokyo": {
-    "places": {
+    "landmarks": {
       "sensoji": { "name": "Senso-ji", "side": "[DAY]", "about": "Big red lantern, then the temple.", "station": "[STATION]" },
       "skytree": { "name": "Skytree", "side": "[DAY]", "about": "The tallest tower in Japan.", "station": "[STATION]" },
       "ttower": { "name": "Tokyo Tower", "side": "[DAY]", "about": "Best once it lights up.", "station": "[STATION]" },
       "shibuya": { "name": "Shibuya Crossing", "side": "[DAY]", "about": "Everyone crosses at once.", "station": "[STATION]" }
     },
-    "food": {
-      "pudding": { "name": "Pudding", "side": "[CAFÉ NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
-      "ramen": { "name": "Ramen", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
-      "sushi": { "name": "Sushi", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
-      "yakitori": { "name": "Yakitori", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" }
-    }
+    "places": [
+      { "name": "[PLACE 1]", "short": "[PLACE 1]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.6852, 139.7528] },
+      { "name": "[PLACE 2]", "short": "[PLACE 2]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.6586, 139.7454] }
+    ],
+    "food": [
+      { "name": "[RESTAURANT 1]", "short": "[RESTAURANT 1]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.6595, 139.7005] },
+      { "name": "[RESTAURANT 2]", "short": "[RESTAURANT 2]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.7148, 139.7967] }
+    ]
   },
   "yokohama": {
-    "places": {
+    "landmarks": {
       "landmark": { "name": "Landmark Tower", "side": "[DAY]", "about": "The whole bay from the top.", "station": "[STATION]" },
       "cosmo": { "name": "Cosmo Clock", "side": "[DAY]", "about": "A Ferris wheel that tells the time.", "station": "[STATION]" },
       "brick": { "name": "Red Brick Warehouse", "side": "[DAY]", "about": "Shops and cafés by the water.", "station": "[STATION]" },
       "china": { "name": "Chinatown", "side": "[DAY]", "about": "Go hungry.", "station": "[STATION]" }
     },
-    "food": {
-      "iekei": { "name": "Iekei ramen", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
-      "soft": { "name": "Soft serve", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
-      "beer": { "name": "Beer hall", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
-      "buns": { "name": "Steamed buns", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" }
-    }
+    "places": [
+      { "name": "[PLACE 1]", "short": "[PLACE 1]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.4555, 139.6367] },
+      { "name": "[PLACE 2]", "short": "[PLACE 2]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.4526, 139.6430] }
+    ],
+    "food": [
+      { "name": "[RESTAURANT 1]", "short": "[RESTAURANT 1]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.4437, 139.6500] },
+      { "name": "[RESTAURANT 2]", "short": "[RESTAURANT 2]", "local": "", "about": "[WHY YOU PICKED IT]", "open": "[WHEN IT IS OPEN]", "price": "[PRICE]", "address": "[ADDRESS]", "latlng": [35.4547, 139.6317] }
+    ]
   }
 }

@@ -1,22 +1,32 @@
 import { art } from '../art';
 import type { CityKey, Fit } from '../geo';
-import { EASE, JET } from '../motion';
+import { DIVE, EASE, JET } from '../motion';
 import { isStampStep, type Reveal, type State } from '../Reveal';
 import type { Trip } from '../trip';
 
-interface Props { app: Reveal; s: State; tr: (v: string) => string; fit: Fit; trip: Trip; tug: number | null; down: number }
+// Each wooden stamp stands on a rubber cut to the exact outline of the mark it leaves: same size, same shape, same turn.
+export const MARK: Record<CityKey, { x: number; y: number; turn: number; art: string; rest: [number, number] }> = {
+  tokyo: { x: 172, y: 292, turn: -7, art: 'stamp_tokyo', rest: [26, 182] },
+  yokohama: { x: 172, y: 298, turn: 6, art: 'stamp_yoko', rest: [34, 164] },
+};
+/** Where the middle of the rubber is in the stamp picture. */
+const FOOT = { x: 180, y: 270 };
+
+interface Props { app: Reveal; s: State; tr: (v: string) => string; fit: Fit; trip: Trip; tug: number | null; down: number; exit: number; pace: number }
 /** The passport: comes up closed, opens, takes a stamp, and is pulled down to reach the city. */
-export function Passport({ app, s, tr, fit, trip, tug, down }: Props) {
+export function Passport({ app, s, tr, fit, trip, tug, down, exit, pace }: Props) {
   const { step } = s, atStamp = isStampStep(step), up = step === 3 || atStamp, city = app.city(), ink = s.ink[city], held = tug !== null;
   const done = atStamp && ink === 'yes', place = city === 'tokyo' ? 'Tokyo' : 'Yokohama';
-  const book = !up ? 'translateY(760px) scale(1)' : step === 3 ? 'translateY(8px) scale(.94)' : `translateY(${(tug ?? 0).toFixed(1)}px) scale(1)`;
+  const book = !up ? `translateY(${exit}px) scale(1)` : step === 3 ? 'translateY(8px) scale(.94)' : `translateY(${(tug ?? 0).toFixed(1)}px) scale(1)`;
   const bookMove = held ? 'none'
-    : step === 5 || step === 8 ? (s.thrown ? 'transform .7s cubic-bezier(.35,.15,.75,.6)' : 'transform 1.1s cubic-bezier(.6,0,.75,.35)')
+    : step === 5 || step === 8 ? `transform ${(DIVE.book * pace).toFixed(2)}s ${pace < 1 ? 'cubic-bezier(.3,.18,.72,.8)' : 'cubic-bezier(.5,0,.74,.66)'}`
       : step === 6 || step === 9 ? 'transform .6s cubic-bezier(.5,0,.8,.4)' : up ? `transform .85s ${EASE}` : 'none';
   const seen = step >= 3 && step <= 8, how = 'Tap the stamp, or drag it onto the page.';
+  const mark = MARK[city], [rx, ry] = mark.rest;
+  const put = (dx: number, dy: number, turn: number, scale: number) => `translate(${(mark.x - FOOT.x + dx).toFixed(1)}px, ${(mark.y - FOOT.y + dy).toFixed(1)}px) rotate(${turn}deg) scale(${scale})`;
   const tool = ink === 'no'
-    ? s.tool ? `translate(${(74 + s.tool.dx).toFixed(1)}px, ${(158 + s.tool.dy).toFixed(1)}px) rotate(${s.tool.over ? -4 : 4}deg) scale(1.04)` : 'translate(74px, 158px) rotate(9deg) scale(1)'
-    : ink === 'yes' ? 'translate(240px, -300px) rotate(16deg)' : 'translate(12px, 12px) rotate(-7deg) scale(.95)';
+    ? s.tool ? put(rx + s.tool.dx, ry + s.tool.dy, s.tool.over ? mark.turn : mark.turn / 2, 1.04) : put(rx, ry, 4, 1)
+    : ink === 'yes' ? put(200, -470, 14, 1.06) : put(0, 0, mark.turn, 1);
   const toolMove = s.tool ? 'none' : tr(ink === 'yes' ? 'transform .7s cubic-bezier(.5,0,.8,.6), opacity .3s .35s' : ink === 'no' ? `transform .45s ${EASE}` : 'transform .4s cubic-bezier(.6,0,.8,.3)');
 
   return (
@@ -37,7 +47,7 @@ export function Passport({ app, s, tr, fit, trip, tug, down }: Props) {
           onPointerDown={app.toolDown} onPointerMove={app.toolMove} onPointerUp={app.toolUp} onPointerCancel={app.toolUp} onClick={app.toolTap}
           style={{ transform: tool, opacity: ink === 'yes' ? 0 : 1, visibility: atStamp ? 'visible' : 'hidden', transition: toolMove }}
         >
-          <img src={art('stamp')} alt="" draggable={false} /><span style={{ pointerEvents: atStamp && ink === 'no' ? 'auto' : 'none' }} />
+          <img src={art(mark.art)} alt="" draggable={false} /><span style={{ pointerEvents: atStamp && ink === 'no' ? 'auto' : 'none' }} />
         </button>
       </div>
 
@@ -101,7 +111,7 @@ function Visa({ city, app: s, trip, shown, current }: { city: CityKey; app: Stat
             )}
           </g>
         </svg>
-        <div class="stamp-here" style={{ background: `rgba(190,60,40,${s.tool?.over ? 0.1 : 0})`, opacity: marked ? 0 : 1 }}>Stamp here</div>
+        <div class={`stamp-here at-${city}`} style={{ background: `rgba(190,60,40,${s.tool?.over ? 0.1 : 0})`, opacity: marked ? 0 : 1 }}>Stamp here</div>
       </div>
     </div>
   );

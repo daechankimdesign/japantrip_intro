@@ -5,11 +5,12 @@ const url = (name: string) => files[`./art/${name}.webp`];
 const NEEDS: Record<number, string[]> = {
   2: ['earth', 'near'],
   3: ['cover'],
-  4: ['page', 'stamp', 'g_t360'],
+  4: ['page', 'stamp_tokyo', 'g_t360'],
   5: ['tokyo_day', 'g_t90', 'g_t22', 'sensoji', 'skytree', 'ttower', 'shibuya'],
-  6: ['tokyo_night', 'pudding', 'ramen', 'sushi', 'yakitori'],
+  6: ['tokyo_night'],
+  7: ['stamp_yoko'],
   8: ['yoko_day', 'g_y22', 'g_y5', 'landmark', 'cosmo', 'brick', 'china'],
-  9: ['yoko_night', 'iekei', 'soft', 'beer', 'buns'],
+  9: ['yoko_night'],
 };
 // Close-ups come after the map they belong to. Until one is in, the map itself is simply enlarged.
 const EXTRA: Record<number, string[]> = {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -25,6 +25,19 @@ test('on every phone shape the stage fits, the art covers it, and the passport h
   }
 });
 
+test('photo tiles never overlap or leave the map, however close the places are', () => {
+  const box = [8, 180, 382, 570], w = 95, h = 81;
+  const crowd = [[250, 330], [252, 334], [248, 325], [240, 340], [262, 350], [255, 300], [249, 331], [245, 345]];
+  const corner = Array.from({ length: 8 }, (_, i) => [18 + i, 560 - i]), same = Array.from({ length: 8 }, () => [195, 400]);
+  for (const points of [crowd, corner, same, crowd.slice(0, 3)]) {
+    const at = geo.spread(points, [w, h], box);
+    at.forEach(([x, y], i) => {
+      assert.ok(x >= box[0] + w / 2 - 0.1 && x <= box[2] - w / 2 + 0.1 && y >= box[1] + h / 2 - 0.1 && y <= box[3] - h / 2 + 0.1, `tile ${i} is off the map`);
+      at.slice(i + 1).forEach(([a, b], j) => assert.ok(Math.abs(a - x) > w - 4 || Math.abs(b - y) > h - 4, `tiles ${i} and ${i + 1 + j} overlap`));
+    });
+  }
+});
+
 test('real coordinates land on the right spot of the drawn maps', () => {
   const near = (a, b, d) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < d, `${a} is not near ${b}`);
   near(geo.project('tokyo', 37, -42, [35.71006, 139.8107]), [254.82, 254.32], 3); // Skytree
@@ -34,7 +47,7 @@ test('real coordinates land on the right spot of the drawn maps', () => {
 });
 
 const blank = JSON.parse(readFileSync('trip.example.json', 'utf8'));
-const filled = JSON.parse(JSON.stringify(blank).replace(/\[[^\]"]+\]/g, 'Filled'));
+const filled = JSON.parse(JSON.stringify(blank).replace(/\[[^\]",]+\]/g, 'Filled'));
 function seal(trip, ...args) {
   const dir = mkdtempSync(join(tmpdir(), 'seal-'));
   mkdirSync(join(dir, 'scripts'));
@@ -48,7 +61,9 @@ function seal(trip, ...args) {
 }
 
 test('sealed details open with the key and only with the key, and sealing twice keeps the printed QR code valid', async () => {
-  const { dir, run } = seal({ ...filled, passenger: '지우 Kim' }, 'https://example.com/trip/');
+  const { dir, run } = seal({ ...filled, passenger: '지우 Kim', tokyo: { ...filled.tokyo, places: [{ name: 'Museum', photos: [{ file: 'museum.webp' }] }] } }, 'https://example.com/trip/');
+  mkdirSync(join(dir, 'photos'));
+  writeFileSync(join(dir, 'photos/museum.webp'), 'picture of the museum');
   const link = () => run().match(/https:\S+/)[0];
   const first = link(), again = link();
   assert.equal(first, again);
@@ -60,12 +75,15 @@ test('sealed details open with the key and only with the key, and sealing twice 
   };
   assert.equal((await open(Buffer.from(new URL(first).hash.slice(1), 'base64url'))).passenger, '지우 Kim');
   await assert.rejects(open(Buffer.alloc(16)));
+  assert.deepEqual(readdirSync(join(dir, 'sealed')), ['0.bin']);
+  assert.ok(!readFileSync(join(dir, 'sealed/0.bin'), 'latin1').includes('museum'));
 });
 
 test('a trip that is not finished cannot be sealed by accident', () => {
   assert.throws(() => seal(blank, 'https://example.com/').run(), /passenger is still \[HER NAME\]/);
   assert.throws(() => seal({ ...filled, home: undefined }, 'https://example.com/').run(), /missing:\s+home/);
   assert.throws(() => seal(filled, 'http://example.com/').run(), /https/);
-  const { ramen, ...food } = filled.tokyo.food; // three places to eat instead of four is fine
-  seal({ ...filled, tokyo: { ...filled.tokyo, food } }, 'https://example.com/').run();
+  assert.throws(() => seal({ ...filled, tokyo: { ...filled.tokyo, places: [{ name: 'Museum', photos: [{ file: 'gone.webp' }] }] } }, 'https://example.com/').run(), /gone\.webp/);
+  const { skytree, ...landmarks } = filled.tokyo.landmarks; // fewer landmarks, and any number of places, is fine
+  seal({ ...filled, tokyo: { ...filled.tokyo, landmarks, food: [] } }, 'https://example.com/').run();
 });

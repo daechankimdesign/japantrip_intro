@@ -1,5 +1,5 @@
 // Everything about where things are: the fall from orbit to street map, the cities, and how the design fits a phone.
-import type { Spot, Trip } from './trip';
+import type { Place, Spot, Trip } from './trip';
 
 // ---------------------------------------------------------------- the fall
 // Everything on the ground shares one list of transforms, so it stays lined up all the way down.
@@ -53,15 +53,18 @@ export interface Pin extends Spot {
   at: [number, number];
   /** Nudges the name so neighbours stay readable. */
   tag?: number;
-  /** Places with their own close-up: px per km there, and how far down the screen the place stands. */
+  /** Their own close-up: px per km there, and how far down the screen the place stands. */
   near?: { px: number; foot: number };
 }
 export interface City {
   key: CityKey; title: string; alt: string; turn: number; px: number;
-  /** How far the camera zooms on a dish, which has no close-up of its own. */
+  /** How far the camera zooms on a stop, which has no close-up of its own. */
   dish: number;
-  fall: Fall; day: string; night: string; places: Pin[]; food: Pin[];
+  fall: Fall; day: string; night: string; landmarks: Pin[]; places: Stop[]; food: Stop[];
 }
+/** A place or restaurant from the trip, standing on the map. `away`: it lies off the map in this direction, in degrees. */
+export interface Stop extends Place { id: string; at: [number, number]; away?: number }
+export type View = 'landmarks' | 'places' | 'food';
 type Slot = Omit<Pin, keyof Spot>;
 
 const TOKYO: Slot[] = [
@@ -70,17 +73,11 @@ const TOKYO: Slot[] = [
   { id: 'ttower', at: [233.93, 464.9], near: { px: 880, foot: 500 } },
   { id: 'shibuya', at: [119.66, 532.76], near: { px: 2300, foot: 430 } },
 ];
-const TOKYO_FOOD: Slot[] = [
-  { id: 'pudding', at: [223, 301] }, { id: 'ramen', at: [40, 456] }, { id: 'sushi', at: [278, 411] }, { id: 'yakitori', at: [123, 530] },
-];
 const YOKOHAMA: Slot[] = [
   { id: 'landmark', at: [163.58, 280.69], near: { px: 820, foot: 490 } },
   { id: 'cosmo', at: [251.85, 313.16], near: { px: 1250, foot: 440 } },
   { id: 'brick', at: [303.29, 400.63], near: { px: 1350, foot: 390 } },
   { id: 'china', at: [203.33, 529.32], near: { px: 3300, foot: 420 } },
-];
-const YOKOHAMA_FOOD: Slot[] = [
-  { id: 'iekei', at: [40, 321], tag: 6 }, { id: 'soft', at: [348, 443] }, { id: 'beer', at: [89, 453] }, { id: 'buns', at: [214, 541] },
 ];
 
 // One known point per map (Senso-ji, Landmark Tower) ties latitude and longitude to the drawing.
@@ -88,26 +85,62 @@ const ANCHOR: Record<CityKey, { lat: number; lng: number; at: [number, number] }
   tokyo: { lat: 35.71477, lng: 139.79665, at: [208.27, 267.59] },
   yokohama: { lat: 35.45475, lng: 139.6317, at: [163.58, 280.69] },
 };
-/** Real position to map position, kept far enough inside the edges for the drawing and its name to show. */
-export function project(key: CityKey, px: number, turn: number, [lat, lng]: [number, number]): [number, number] {
+const toMap = (key: CityKey, px: number, turn: number, [lat, lng]: [number, number]): [number, number] => {
   const o = ANCHOR[key], r = (turn * Math.PI) / 180;
   const east = (lng - o.lng) * 111.32 * Math.cos((o.lat * Math.PI) / 180) * px, south = (o.lat - lat) * 110.95 * px;
-  const x = o.at[0] + east * Math.cos(r) - south * Math.sin(r), y = o.at[1] + (east * Math.sin(r) + south * Math.cos(r)) * FALL[key].b[3];
-  return [Math.min(350, Math.max(40, x)), Math.min(545, Math.max(230, y))];
+  return [o.at[0] + east * Math.cos(r) - south * Math.sin(r), o.at[1] + (east * Math.sin(r) + south * Math.cos(r)) * FALL[key].b[3]];
+};
+/** Real position to map position, kept far enough inside the edges for it to show. */
+export function project(key: CityKey, px: number, turn: number, latlng: [number, number]): [number, number] {
+  const [x, y] = toMap(key, px, turn, latlng);
+  return [Math.min(372, Math.max(18, x)), Math.min(560, Math.max(215, y))];
+}
+
+/** Spreads tiles of w x h so none overlap and all stay inside [left, top, right, bottom], each as near its point as it can. */
+export function spread(points: [number, number][], [w, h]: [number, number], [l, t, r, b]: [number, number, number, number]): [number, number][] {
+  const inX = (x: number) => Math.min(r - w / 2, Math.max(l + w / 2, x)), inY = (y: number) => Math.min(b - h / 2, Math.max(t + h / 2, y));
+  const at = points.map(([x, y], i): [number, number] => [inX(x + (i % 2 ? 7 : -7)), inY(y - h * 0.75 + i)]);
+  for (let n = 0; n < 900; n++) {
+    let calm = true;
+    const pull = n < 500 ? 0.02 : 0;
+    at.forEach((p, i) => { p[0] = inX(p[0] + (points[i][0] - p[0]) * pull); p[1] = inY(p[1] + (points[i][1] - h * 0.75 - p[1]) * pull); });
+    // Keep off the pins too, while there is still room to choose.
+    if (pull) for (const p of at) for (const [x, y] of points) {
+      const dx = p[0] - x, dy = p[1] - y, ox = w / 2 + 5 - Math.abs(dx), oy = h / 2 + 5 - Math.abs(dy);
+      if (ox <= 0 || oy <= 0) continue;
+      if (ox < oy) p[0] = inX(p[0] + ox * 0.35 * (dx < 0 ? -1 : 1)); else p[1] = inY(p[1] + oy * 0.35 * (dy < 0 ? -1 : 1));
+    }
+    for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+      const p = at[i], q = at[j], dx = q[0] - p[0], dy = q[1] - p[1], ox = w - Math.abs(dx), oy = h - Math.abs(dy);
+      if (ox <= 0.01 || oy <= 0.01) continue;
+      calm = false;
+      // Move apart the short way. If one of them is against an edge, the other takes the rest on the next turn.
+      if (ox / w < oy / h) { const m = (ox / 2 + 0.3) * (dx < 0 ? -1 : 1); p[0] = inX(p[0] - m); q[0] = inX(q[0] + m); if (ox > 2 && (p[0] === inX(-1e4) || p[0] === inX(1e4)) && (q[0] === inX(-1e4) || q[0] === inX(1e4))) q[1] = inY(q[1] + 3); }
+      else { const m = (oy / 2 + 0.3) * (dy < 0 ? -1 : 1); p[1] = inY(p[1] - m); q[1] = inY(q[1] + m); }
+    }
+    if (calm && !pull) return at;
+  }
+  // Too crowded to settle: line them up in cells instead, each in the free one nearest its point.
+  const cols = Math.floor((r - l) / w), rows = Math.floor((b - t) / h), cells: [number, number][] = [];
+  for (let i = 0; i < cols * rows; i++) cells.push([l + ((i % cols) + 0.5) * ((r - l) / cols), t + (Math.floor(i / cols) + 0.5) * ((b - t) / rows)]);
+  return points.map(([x, y]) => cells.splice(cells.reduce((m, c, i) => (Math.hypot(c[0] - x, c[1] - y) < Math.hypot(cells[m][0] - x, cells[m][1] - y) ? i : m), 0), 1)[0] ?? [inX(x), inY(y)]);
 }
 
 export function citiesFor(trip: Trip): City[] {
-  const make = (key: CityKey, base: Omit<City, 'key' | 'fall' | 'places' | 'food'>, places: Slot[], food: Slot[]): City => {
-    // A slot that is missing from the trip is simply not on the map, so 3 to 4 per page works.
-    const fill = (slots: Slot[], spots: Record<string, Spot>, move: boolean): Pin[] => slots.filter((s) => spots[s.id]).map((s) => {
-      const spot = spots[s.id];
-      return { ...s, ...spot, at: move && spot.latlng ? project(key, base.px, base.turn, spot.latlng) : s.at };
+  const make = (key: CityKey, base: Omit<City, 'key' | 'fall' | View>, slots: Slot[]): City => {
+    const stops = (view: 'places' | 'food'): Stop[] => trip[key][view].map((p, i) => {
+      const id = `${key}-${view}-${i}`;
+      if (!p.latlng) return { ...p, id, at: [195, 400] };
+      const at = project(key, base.px, base.turn, p.latlng), real = toMap(key, base.px, base.turn, p.latlng), dx = real[0] - at[0], dy = real[1] - at[1];
+      return { ...p, id, at, away: Math.hypot(dx, dy) > 25 ? (Math.atan2(dy, dx) * 180) / Math.PI : undefined };
     });
-    return { ...base, key, fall: FALL[key], places: fill(places, trip[key].places, false), food: fill(food, trip[key].food, true) };
+    // A landmark that is missing from the trip is simply not on the map.
+    const landmarks = slots.filter((s) => trip[key].landmarks[s.id]).map((s) => ({ ...s, ...trip[key].landmarks[s.id] }));
+    return { ...base, key, fall: FALL[key], landmarks, places: stops('places'), food: stops('food') };
   };
   return [
-    make('tokyo', { title: 'Tokyo', alt: 'Map of central Tokyo built from real streets', turn: -42, px: 37, dish: 2.6, day: 'tokyo_day', night: 'tokyo_night' }, TOKYO, TOKYO_FOOD),
-    make('yokohama', { title: 'Yokohama', alt: 'Map of the Yokohama waterfront built from real streets', turn: 38, px: 205, dish: 2.2, day: 'yoko_day', night: 'yoko_night' }, YOKOHAMA, YOKOHAMA_FOOD),
+    make('tokyo', { title: 'Tokyo', alt: 'Map of central Tokyo built from real streets', turn: -42, px: 37, dish: 2.6, day: 'tokyo_day', night: 'tokyo_night' }, TOKYO),
+    make('yokohama', { title: 'Yokohama', alt: 'Map of the Yokohama waterfront built from real streets', turn: 38, px: 205, dish: 2.2, day: 'yoko_day', night: 'yoko_night' }, YOKOHAMA),
   ];
 }
 
