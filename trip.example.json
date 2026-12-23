@@ -1,0 +1,40 @@
+{
+  "passenger": "[HER NAME]",
+  "there": { "code": "[XX 000]", "date": "[DATE]", "from": "ICN", "fromCity": "Seoul", "to": "TYO", "toCity": "Tokyo" },
+  "home": { "code": "[XX 000]", "date": "[RETURN DATE]", "from": "TYO", "departs": "[00:00]", "to": "ICN", "arrives": "[00:00]" },
+  "stamps": { "incheon": "[DATE]", "tokyo": "[DATE]", "yokohama": "[DATE]" },
+  "plan": [
+    { "what": "Check out of the hotel", "at": "[00:00]" },
+    { "what": "Train to the airport", "at": "[00:00]" },
+    { "what": "Be at the gate", "at": "[00:00]" },
+    { "what": "Land in Seoul", "at": "[00:00]" }
+  ],
+  "tokyo": {
+    "places": {
+      "sensoji": { "name": "Senso-ji", "side": "[DAY]", "about": "Big red lantern, then the temple.", "station": "[STATION]" },
+      "skytree": { "name": "Skytree", "side": "[DAY]", "about": "The tallest tower in Japan.", "station": "[STATION]" },
+      "ttower": { "name": "Tokyo Tower", "side": "[DAY]", "about": "Best once it lights up.", "station": "[STATION]" },
+      "shibuya": { "name": "Shibuya Crossing", "side": "[DAY]", "about": "Everyone crosses at once.", "station": "[STATION]" }
+    },
+    "food": {
+      "pudding": { "name": "Pudding", "side": "[CAFÉ NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
+      "ramen": { "name": "Ramen", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
+      "sushi": { "name": "Sushi", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
+      "yakitori": { "name": "Yakitori", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" }
+    }
+  },
+  "yokohama": {
+    "places": {
+      "landmark": { "name": "Landmark Tower", "side": "[DAY]", "about": "The whole bay from the top.", "station": "[STATION]" },
+      "cosmo": { "name": "Cosmo Clock", "side": "[DAY]", "about": "A Ferris wheel that tells the time.", "station": "[STATION]" },
+      "brick": { "name": "Red Brick Warehouse", "side": "[DAY]", "about": "Shops and cafés by the water.", "station": "[STATION]" },
+      "china": { "name": "Chinatown", "side": "[DAY]", "about": "Go hungry.", "station": "[STATION]" }
+    },
+    "food": {
+      "iekei": { "name": "Iekei ramen", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
+      "soft": { "name": "Soft serve", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
+      "beer": { "name": "Beer hall", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" },
+      "buns": { "name": "Steamed buns", "side": "[SHOP NAME]", "about": "[WHAT TO ORDER]", "station": "[STATION]" }
+    }
+  }
+}
