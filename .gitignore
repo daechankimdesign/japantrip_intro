@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+
+# Her details. Never commit these: the repo is public.
+trip.json
+.trip-key
+ticket-qr.*
+photos/
