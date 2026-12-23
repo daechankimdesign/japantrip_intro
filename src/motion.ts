@@ -1,7 +1,22 @@
+/** The ticket: it slides out, the camera goes to its left side, the highlighter circles where and when, and the camera follows
+    the ticket to the tip. Each number is when that part starts, seconds after printing starts. `wait` is the pause before it, and `out` is how long printing takes. */
+export const PRINT = { wait: 0.6, out: 1.2, left: 1.3, pen: 2.5, right: 4.7 };
+/** The ticket home, seconds after its page opens: it falls in upright, turns level, the camera goes to its left side, the
+    highlighter circles where and when, and it slides out. `fall` and `slide` are how long those two take. */
+export const RETURN = { in: 0.4, fall: 0.85, turn: 1.45, close: 2.55, pen: 3.75, out: 6.7, slide: 0.65 };
 export const EASE = 'cubic-bezier(.32,.72,0,1)';
-/** The dive, timed backwards from its end. The satellite pictures have become the drawn map by `map`, the camera
-    rests at `fall`, and only then does the last of the passport leave the screen, at `book`. Seconds. */
-export const DIVE = { soft: 0.35, softFor: 0.7, crisp: 0.95, map: 1.35, fall: 1.4, book: 1.9 };
+/** The dive begins as the passport comes in and is over before she can stamp it. On the way the satellite pictures become
+    the drawn map: a soft patch from `soft`, all of it from `crisp`, when it is large enough to fill the screen. Seconds. */
+export const DIVE = { soft: 0.7, softFor: 0.6, crisp: 1.6, fall: 1.9 };
+export const FALLING = `transform ${DIVE.fall}s cubic-bezier(.42,0,.25,1)`;
+/** The slow pan over Japan once the plane is down. */
+export const PANNING = 'translate 9s cubic-bezier(.35,0,.25,1)';
+/** When the passport opens by itself, seconds after it is taken out. It needs just under one to come up. */
+export const OPENS = 1.2;
+/** How long the passport takes to leave the screen, with the map already lying behind it. */
+export const PULL = 1;
+/** How long day takes to become night, and back: one slow fade that everything shares. Seconds. */
+export const NIGHTFALL = 1.7;
 export const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The plane that appears on the ticket, both stamps and the way home. */
 export const JET = 'M20 0 C20 -1.8 16 -2.7 11 -2.7 L6 -2.5 L-5 -18 L-8.5 -18.6 L-4 -2.4 L-14 -2 L-18.5 -7 L-20.4 -7.2 L-18.4 0 L-20.4 7.2 L-18.5 7 L-14 2 L-4 2.4 L-8.5 18.6 L-5 18 L6 2.5 L11 2.7 C16 2.7 20 1.8 20 0 Z';

@@ -3,18 +3,19 @@ const files = import.meta.glob<string>('./art/*.webp', { query: '?url', import: 
 const url = (name: string) => files[`./art/${name}.webp`];
 
 const NEEDS: Record<number, string[]> = {
-  2: ['earth', 'near'],
-  3: ['cover'],
-  4: ['page', 'stamp_tokyo', 'g_t360'],
-  5: ['tokyo_day', 'g_t90', 'g_t22', 'sensoji', 'skytree', 'ttower', 'shibuya'],
+  2: ['earth', 'near', 'g_t360'],
+  3: ['cover', 'tokyo_day', 'g_t90', 'g_t22'],
+  4: ['page', 'stamp_tokyo'],
+  5: ['sensoji', 'skytree', 'ttower', 'shibuya'],
   6: ['tokyo_night'],
-  7: ['stamp_yoko'],
-  8: ['yoko_day', 'g_y22', 'g_y5', 'landmark', 'cosmo', 'brick', 'china'],
-  9: ['yoko_night'],
+  7: ['stamp_yoko', 'yoko_day', 'yoko_day_north', 'g_y22', 'g_y5'],
+  8: ['landmark', 'cosmo', 'brick', 'china'],
+  9: ['yoko_night', 'yoko_night_north'],
+  12: ['narita'],
 };
 // Close-ups come after the map they belong to. Until one is in, the map itself is simply enlarged.
 const EXTRA: Record<number, string[]> = {
-  5: ['z_sensoji', 'z_skytree', 'z_ttower', 'z_shibuya'],
+  5: ['z_sensoji', 'z_skytree', 'z_ttower', 'z_shibuya', 'snoopy_map'],
   8: ['z_landmark', 'z_cosmo', 'z_brick', 'z_china'],
 };
 
@@ -48,6 +49,8 @@ export function startLoading(from = 0) {
 export const onArt = (fn: () => void) => { watchers.add(fn); return () => void watchers.delete(fn); };
 /** The picture's address once it is here. Before that, nothing: a scene must not jump the queue. */
 export const art = (name: string) => (loaded.has(name) ? url(name) : undefined);
+/** Decode these now, so that they are there the moment they show. */
+export const decode = (...names: string[]) => names.forEach((n) => loaded.get(n)?.decode().catch(() => {}));
 export const ready = (step: number) => (NEEDS[step] ?? []).every((n) => settled.has(n));
 export const allSettled = () => queue.length === 0 && active === 0;
 /** Decode the next scene's pictures now, so its first frame does not have to. */

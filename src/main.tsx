@@ -1,7 +1,6 @@
 import { render } from 'preact';
 import '@fontsource-variable/inter/index.css';
 import '@fontsource/barlow-condensed/500.css';
-import '@fontsource/caveat/600.css';
 import '@fontsource/b612-mono/latin-400.css';
 import '@fontsource/b612-mono/latin-700.css';
 import './app.css';
@@ -17,8 +16,8 @@ loadTrip(location.hash).then((trip) => {
   render(
     trip ? <Reveal trip={trip} preview={preview} /> : (
       <main class="locked">
-        <h1>This ticket opens with its QR&nbsp;code</h1>
-        <p>Scan the code again to get in.</p>
+        <h1>This ticket is still sealed</h1>
+        <p>Scan its QR&nbsp;code to open it up.</p>
       </main>
     ),
     root,
