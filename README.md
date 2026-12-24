@@ -32,8 +32,6 @@ Each city has three tabs. `landmarks` are the four drawn buildings: delete one t
 
 The last page shows a map of Narita when the flight home leaves from `NRT`. Add `"terminal": "Terminal 3"` to `home` to name the orange terminal on it.
 
-Give `there` and `home` a `day`, such as `"2027-02-20"`, and the last page opens each flight straight in Flighty. That works for the airlines listed in `src/scenes/FlightySheet.tsx`, now only Jeju Air: Flighty's number for another airline is in the source of any flight page shared from its app. Without a `day` she copies the flight numbers.
-
 `ticket` in `trip.json` holds the airline's own itinerary. With it, the last page offers it as a PDF, made on her phone, so no readable copy is published. Leave it out and the button goes away. Its shape is `Ticket` in `src/trip.ts`.
 
 With `ticket` and `name` (her name), the story opens on that itinerary and asks whether she is the one on it. Her yes sends it away and the ticket starts printing. Leave out either one and the story starts with the printer.
