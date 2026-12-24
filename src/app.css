@@ -15,6 +15,13 @@
 @media (prefers-contrast: more) { .stage, .locked { --soft: #2C2C31; --soft-dark: #fff; --link: #8F2D00; } }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #fff; }
 body { position: fixed; inset: 0; touch-action: manipulation; transition: background .5s; }
+/* Two strips that only Safari sees, to colour its bars by: see bars.ts. */
+.edge { position: fixed; left: 0; right: 0; height: 12px; z-index: 99; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, transparent); mask-image: linear-gradient(transparent, transparent); }
+/* iPhone Safari: a long page behind a stage that stays put, so that a swipe up shrinks the address bar. */
+.long, .long body { height: auto; overflow: visible; }
+.long body { position: static; min-height: calc(100vh + 4000px); }
+.long .stage { position: fixed; touch-action: none; }
+.long.roomy .stage, .long.roomy :is(.pan, .stub) { touch-action: pan-y; }
 .stage, .locked {
   color: #1C1C1E; font: 400 16px/normal -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', Inter, 'Apple SD Gothic Neo', sans-serif;
   -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;

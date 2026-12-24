@@ -1,5 +1,6 @@
 import { Component } from 'preact';
 import { allSettled, onArt, ready, startLoading, warm } from './art';
+import { dressBars, shrinkBar } from './bars';
 import { ART, citiesFor, fit, type City, type CityKey, type View } from './geo';
 import { capture, isCalm, NIGHTFALL, OPENS, PRINT, PULL, RETURN, scaleOf } from './motion';
 import { CityMap } from './scenes/CityMap';
@@ -79,6 +80,7 @@ export class Reveal extends Component<Props, State> {
   private timers: number[] = [];
   private trip = 0;
   private stopArt?: () => void;
+  private stopBar?: () => void;
   /** Set while a step waits for its pictures. */
   private stopWait?: () => void;
   private notchProbe = document.createElement('div');
@@ -105,6 +107,7 @@ export class Reveal extends Component<Props, State> {
   componentDidMount() {
     this.notchProbe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden';
     document.body.append(this.notchProbe);
+    this.stopBar = shrinkBar();
     this.measure();
     addEventListener('resize', this.measure);
     addEventListener('keydown', this.onKey);
@@ -119,6 +122,7 @@ export class Reveal extends Component<Props, State> {
     removeEventListener('keydown', this.onKey);
     document.removeEventListener('visibilitychange', this.print);
     this.stopArt?.();
+    this.stopBar?.();
     this.stopWait?.();
     this.timers.forEach(clearTimeout);
     this.notchProbe.remove();
@@ -138,11 +142,7 @@ export class Reveal extends Component<Props, State> {
   };
   private onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && this.state.sheet) this.closeSheet(); };
   /** The phone's own bars take the scene's colour. */
-  private dress() {
-    const c = THEME[this.state.step];
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', c);
-    document.body.style.background = c;
-  }
+  private dress() { dressBars(this.state.step); }
 
   // ------------------------------------------------------------ moving through the story
   tr = (v: string) => (this.state.live && !isCalm() ? v : 'none');
