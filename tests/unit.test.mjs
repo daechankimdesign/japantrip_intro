@@ -364,3 +364,18 @@ test('nothing she reads says "you" or "your"', () => {
   if (readdirSync('.').includes('trip.json')) look(JSON.parse(readFileSync('trip.json', 'utf8')), 'trip.json');
   assert.deepEqual(found, []);
 });
+
+test('the sleigh flies along its line as one plain movement and lands on Tokyo', async () => {
+  const { flight, glide, sleighAt } = await vite.ssrLoadModule('/src/flight.ts'), read = (v) => v.match(/-?[\d.]+/g).map(Number);
+  assert.ok(glide(0) === 0 && glide(1) === 1 && glide(0.5) > 0.7, 'the easing is off');
+  const [x0, y0] = read(sleighAt(0)), [x1, y1, turn, size] = read(sleighAt(1));
+  assert.ok(Math.hypot(x0 - 106.4, y0 - 346.4) < 0.1, `it starts at ${x0}, ${y0}, not in Seoul`);
+  assert.ok(Math.hypot(x1 - 245, y1 - 390) < 0.2, `it lands at ${x1}, ${y1}, not on the dot of Tokyo`);
+  assert.ok(turn > 50 && turn < 70 && size > 1 && size < 1.2);
+  const all = flight().map((f) => read(f.transform));
+  all.forEach((v, i) => {
+    assert.ok(v.every(Number.isFinite), `step ${i} has no place`);
+    assert.ok(v[0] > 60 && v[0] < 330 && v[1] > 150 && v[1] < 480, `step ${i} is off the screen`);
+    if (i) assert.ok(Math.hypot(v[0] - all[i - 1][0], v[1] - all[i - 1][1]) < 25 && Math.abs(v[2] - all[i - 1][2]) < 6, `step ${i} jumps`);
+  });
+});

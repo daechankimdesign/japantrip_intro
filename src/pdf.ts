@@ -8,7 +8,7 @@ const W = 595, H = 842, SCALE = 3, L = 44, R = W - 44;
 const ORANGE = '#F15A29', INK = '#1B1D22', GREY = '#66696F', FACE = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif';
 type Text = { text: string; x: number; y: number; size: number };
 
-const picture = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const picture = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => i.decode().catch(() => {}).then(() => ok(i)); i.onerror = () => ok(null); i.src = src; });
 
 /** Lets the page draw a frame in between. */
 const breath = () => new Promise((go) => setTimeout(go, 40));
