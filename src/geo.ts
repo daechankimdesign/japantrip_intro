@@ -221,14 +221,66 @@ export function hold(home: Point[], places: Point[], [l, t, r, b]: Box, trade = 
     const p: Point = [inX(i, x), inY(i, y)], v = places[i];
     return under(v, p, 8) ? [p[0], inY(i, v[1] + (p[1] < v[1] ? -1 : 1) * (MINI.h / 2 + 8))] : p;
   };
+  // A trade must be worth the way: a long line across the map is worse than one that runs behind a tile.
+  const reach = (so: Point[]) => so.reduce((sum, p, i) => { const end = tip(p, places[i], [l, t, r, b]).at; return sum + Math.max(0, Math.hypot(p[0] - end[0], p[1] - end[1]) - 60) / 25; }, 0);
   const clear = (so: Point[]): Point[] => {
-    let now = so, least = trade ? hidden(so) : 0;
+    let now = so, least = trade && hidden(so) ? hidden(so) + reach(so) : 0;
     for (let i = 0; least && i < so.length; i++) for (let j = i + 1; j < so.length; j++) {
       const next = now.map((p, n): Point => (n === i ? aside(i, now[j]) : n === j ? aside(j, now[i]) : p));
-      const crowded = next.some((p, n) => next.some((q, m) => m > n && Math.abs(p[0] - q[0]) < MINI.w && Math.abs(p[1] - q[1]) < MINI.h)), left = crowded ? Infinity : hidden(next);
+      const crowded = next.some((p, n) => next.some((q, m) => m > n && Math.abs(p[0] - q[0]) < MINI.w && Math.abs(p[1] - q[1]) < MINI.h)), left = crowded ? Infinity : hidden(next) + reach(next);
       if (left < least) { now = next; least = left; }
     }
     return now;
+  };
+  // Still tangled, or with a line right across the map: every tile in turn takes the best spot that the others leave it.
+  const tidy = (so: Point[]): Point[] => {
+    const box: Box = [l, t, r, b], end = (i: number, p: Point) => tip(p, places[i], box).at, far = (i: number, p: Point) => { const e = end(i, p); return Math.hypot(p[0] - e[0], p[1] - e[1]); };
+    if (!trade || so.length < 2 || (!tangled(so, places, box) && so.every((p, i) => far(i, p) < 125))) return so;
+    const side = (a: Point, c: Point, d: Point) => (c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0]);
+    const spots = places.map((q, i) => {
+      const [w, d] = [HALF[0] + 10, HALF[1] + 10], grid = Array.from({ length: 81 }, (_, n): Point => [l + ((n % 9) * (r - l)) / 8, t + (Math.floor(n / 9) * (b - t)) / 8]);
+      return ([so[i], [q[0], q[1] - d], [q[0] - w, q[1]], [q[0] + w, q[1]], [q[0], q[1] + d], ...grid] as Point[]).map((v) => {
+        const at: Point = [inX(i, v[0]), inY(i, v[1])], e = end(i, at);
+        return { at, end: e, cost: far(i, at) + far(i, at) ** 2 / 150 + (under(e, at, 0) ? 2000 : under(e, at, 5) ? 80 : 0) };
+      });
+    });
+    type Spot = (typeof spots)[0][0];
+    const behind = (p: Spot, q: Spot) => (under(p.end, q.at, 0) ? 150 : 0) + [0.25, 0.5, 0.75].filter((n) => under([p.at[0] + (p.end[0] - p.at[0]) * n, p.at[1] + (p.end[1] - p.at[1]) * n], q.at, 0)).length * 40;
+    const both = (p: Spot, q: Spot) => {
+      const ox = HALF[0] * 2 - 1 - Math.abs(p.at[0] - q.at[0]), oy = HALF[1] * 2 - 1 - Math.abs(p.at[1] - q.at[1]);
+      if (ox > 0 && oy > 0) return 3000 + ox * oy;
+      return behind(p, q) + behind(q, p) + (side(p.at, p.end, q.at) * side(p.at, p.end, q.end) < 0 && side(q.at, q.end, p.at) * side(q.at, q.end, p.end) < 0 ? 300 : 0);
+    };
+    const total = (all: Spot[]) => all.reduce((sum, p, i) => sum + p.cost + all.reduce((n, q, j) => (j > i ? n + both(p, q) : n), 0), 0);
+    let best = spots.map((v) => v[0]), least = total(best);
+    // From where they are, and with each on its own best spot first.
+    for (const start of [best, spots.map((v) => v.reduce((a, c) => (c.cost < a.cost ? c : a)))]) {
+      const now = [...start];
+      for (let n = 0, moved = true; moved && n < 8; n++) {
+        moved = false;
+        spots.forEach((v, i) => {
+          const price = (p: Spot) => p.cost + now.reduce((sum, q, j) => (j === i ? sum : sum + both(p, q)), 0);
+          let low = price(now[i]) - 0.5;
+          for (const p of v) if (p.cost < low) { const c = price(p); if (c < low) { low = c; now[i] = p; moved = true; } }
+        });
+      }
+      const sum = total(now);
+      if (sum < least) { best = now; least = sum; }
+    }
+    // Two that are in each other's way may only come free when both move at once.
+    const few = spots.map((v) => [...v].sort((p, q) => p.cost - q.cost).slice(0, 24));
+    for (let n = 0, moved = true; moved && n < 3; n++) {
+      moved = false;
+      for (let i = 0; i < best.length; i++) for (let j = i + 1; j < best.length; j++) {
+        if (both(best[i], best[j]) < 150) continue;
+        const price = (p: Spot) => p.cost + best.reduce((sum, q, m) => (m === i || m === j ? sum : sum + both(p, q)), 0);
+        let low = price(best[i]) + price(best[j]) + both(best[i], best[j]) - 0.5, pair: [Spot, Spot] | undefined;
+        const second = few[j].map((q) => ({ q, cost: price(q) }));
+        for (const p of few[i]) { const c = price(p); if (c < low) for (const { q, cost } of second) if (c + cost < low) { const sum = c + cost + both(p, q); if (sum < low) { low = sum; pair = [p, q]; } } }
+        if (pair) { [best[i], best[j]] = pair; moved = true; }
+      }
+    }
+    return best.map((p) => p.at);
   };
   for (let n = 0; n < 60; n++) {
     let calm = true;
@@ -249,7 +301,7 @@ export function hold(home: Point[], places: Point[], [l, t, r, b]: Box, trade = 
       if (wide && ox < oy) { p[0] = inX(i, p[0] - (a * ox) / 2); q[0] = inX(j, q[0] + (a * ox) / 2); }
       else { p[1] = inY(i, p[1] - (d * oy) / 2); q[1] = inY(j, q[1] + (d * oy) / 2); }
     }
-    if (calm) return clear(at);
+    if (calm) return tidy(clear(at));
   }
   // Too crowded to nudge apart: the nearest arrangement in which everything has a spot of its own.
   const over = (p: Point, q: Point) => Math.max(0, HALF[0] * 2 - 3 - Math.abs(p[0] - q[0])) * Math.max(0, HALF[1] * 2 - 3 - Math.abs(p[1] - q[1]));
@@ -270,7 +322,7 @@ export function hold(home: Point[], places: Point[], [l, t, r, b]: Box, trade = 
   };
   // With very many tiles there would be too much to try.
   if (spots.length <= 5) seek(0, 0, []);
-  return clear(best);
+  return tidy(clear(best));
 }
 /** The end of a tile's line: at its place while that shows, otherwise where the way there leaves the screen. */
 export function tip(tile: Point, place: Point, [l, t, r, b]: Box): Tip {

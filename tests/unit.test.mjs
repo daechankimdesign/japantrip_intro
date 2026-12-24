@@ -260,3 +260,18 @@ test('the opening itinerary zooms about the fingers and never leaves its place',
   const a = { x: -30, y: 12, z: 1.4 }, b = around(a, 2.8, 200, 300, rest), under = (v) => [(200 - rest.x - v.x) / v.z, (300 - rest.y - v.y) / v.z];
   under(a).forEach((n, i) => assert.ok(Math.abs(n - under(b)[i]) < 1e-9, 'what is under the fingers slips away'));
 });
+
+test('five photos on one map: no line crosses another, none is covered, and each stays near its place', () => {
+  for (let w = 320; w <= 440; w += 20) for (let h = 600; h <= 956; h += 24) {
+    const f = geo.fit(w, h, h > 740 ? 47 : 20), box = geo.sight(f), [l, t, r, b] = box;
+    // Three close together at the bottom, one of them far out of sight, one up on the right and one at the right edge.
+    const places = [[l + 50, b + 900], [l + 78, b + 6], [l + 150, b + 4], [r - 70, t + 22], [r - 78, b - 60]], home = places.map(([x, y]) => [x, Math.min(b, y) - 64]);
+    const so = geo.hold(home, places, box), at = `${w}x${h}`;
+    assert.ok(!geo.tangled(so, places, box), `${at}: lines cross`);
+    so.forEach((p, i) => {
+      const end = geo.tip(p, places[i], box).at;
+      assert.ok(Math.hypot(p[0] - end[0], p[1] - end[1]) < 215, `${at}: photo ${i} is far from its place`);
+      so.forEach((q, j) => assert.ok(j <= i || Math.abs(p[0] - q[0]) >= geo.MINI.w - 1 || Math.abs(p[1] - q[1]) >= geo.MINI.h - 1, `${at}: photo ${i} covers ${j}`));
+    });
+  }
+});
