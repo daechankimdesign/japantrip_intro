@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import house from '../friends/house.webp';
+import { art } from '../art';
 import type { City, Fit } from '../geo';
 import { EASE, FAINT, JET } from '../motion';
 import type { Reveal, State } from '../Reveal';
@@ -49,7 +49,7 @@ export function Home({ app, s, tr, fit, trip, cities }: Props) {
       <div class="home-list" style={{ top: 62 - fit.lift, transform: `translateY(${here ? 0 : 60}px)`, transition: tr(`transform .8s ${EASE}`) }}>
         <h2>Heading home</h2>
         {/* On the top edge of the first card */}
-        <img class="friend" src={house} alt="" draggable={false} />
+        <img class="friend" src={art('house')} alt="" draggable={false} />
         <div class="pane flight">
           <div class="flight-top"><span>{h.code}</span><span>{h.date}</span></div>
           <div class="flight-route">

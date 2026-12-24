@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import bird from '../friends/bird.webp';
+// Part of the app itself, so that it is there with the page.
+import bird from '../friends/bird.webp?inline';
 import type { Fit } from '../geo';
 import { CHECK } from '../motion';
 import { itineraryPage } from '../pdf';

@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { art } from '../art';
-import sleigh from '../friends/sleigh.webp';
 import { camera, drift, EAST, NEAR_TOKYO, orbitAt, OVER_JAPAN, rest, REST, type Fit } from '../geo';
 import { CROSSING, EASE, FALLING, isCalm, PANNING } from '../motion';
 import type { State } from '../Reveal';
@@ -62,7 +61,7 @@ export function Orbit({ s, tr, fit, box, trip, focus }: Props) {
               <path d={ROUTE} fill="none" stroke="#FFFFFF" stroke-opacity=".92" stroke-width="1" stroke-linecap="round" pathLength={100} stroke-dasharray="100 100" stroke-dashoffset={wide ? 0 : 100} style={{ transition: out(`stroke-dashoffset ${CROSSING.plane}s ${GLIDE}`) }} />
               <circle cx="76" cy="426" r="2.6" fill="#FFFFFF" />
             </svg>
-            <img ref={plane} class="plane" src={sleigh} alt="" draggable={false} style={{ offsetPath: `path('${ROUTE}')`, transform: `scale(${wide ? 0.52 : 0.8})`, animation: fly ? `plane-size ${CROSSING.camera}s ${GLIDE} backwards` : 'none', offsetDistance: wide ? '100%' : '0%', opacity: down ? 0 : 1, transition: out(`offset-distance ${CROSSING.plane}s ${GLIDE}`) }} />
+            <img ref={plane} class="plane" src={art('sleigh')} alt="" draggable={false} style={{ offsetPath: `path('${ROUTE}')`, transform: `scale(${wide ? 0.52 : 0.8})`, animation: fly ? `plane-size ${CROSSING.camera}s ${GLIDE} backwards` : 'none', offsetDistance: wide ? '100%' : '0%', opacity: down ? 0 : 1, transition: out(`offset-distance ${CROSSING.plane}s ${GLIDE}`) }} />
           </div>
         </div>
         <svg aria-hidden="true" class="origin still" width="390" height="844" viewBox="0 0 390 844" style={{ ...label, ...pan, transition: tr(`${label.transition}, ${panning}`) }}><circle cx="245" cy="390" r="9" fill="#FFFFFF" fill-opacity=".28" /><circle cx="245" cy="390" r="3.6" fill="#FFFFFF" /><path d="M245 395 V 418" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1" /></svg>
