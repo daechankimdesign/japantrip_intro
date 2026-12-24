@@ -41,8 +41,8 @@ export interface Trip {
   passenger: string;
   /** Her name, for the question on the first page. That page needs `ticket` too, and is left out without them. */
   name?: string;
-  there: { code: string; date: string; /** The date as 2027-02-20, to open the flight in Flighty. */ day?: string; departs: string; /** Local time it lands, for the flight time on the globe. */ arrives?: string; boards: string; gate: string; seat: string; from: string; fromCity: string; to: string; toCity: string };
-  home: { code: string; date: string; day?: string; from: string; departs: string; /** Where it leaves from, e.g. "Terminal 3". */ terminal?: string; to: string; arrives: string };
+  there: { code: string; date: string; departs: string; /** Local time it lands, for the flight time on the globe. */ arrives?: string; boards: string; gate: string; seat: string; from: string; fromCity: string; to: string; toCity: string };
+  home: { code: string; date: string; from: string; departs: string; /** Where it leaves from, e.g. "Terminal 3". */ terminal?: string; to: string; arrives: string };
   /** Without it, the last page has no download. */
   ticket?: Ticket;
   stamps: { incheon: string; tokyo: string; yokohama: string };
