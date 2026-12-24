@@ -6,7 +6,16 @@
     <title>A ticket to somewhere good</title>
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F1F3F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14161C" media="(prefers-color-scheme: dark)" />
+    <!-- The first pages follow the phone's light or dark mode. Safari colours its bars as soon as there is a page, before the app is here: see bars.ts. -->
+    <style>
+      :root { --first: #F1F3F7; }
+      @media (prefers-color-scheme: dark) { :root { --first: #14161C; } }
+      html, body, .edge { background: var(--first); }
+      .edge { position: fixed; left: 0; right: 0; height: 12px; }
+    </style>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="The ticket" />
     <meta name="format-detection" content="telephone=no, date=no, address=no" />
@@ -14,6 +23,8 @@
   </head>
   <body>
     <div id="app"></div>
+    <div class="edge" aria-hidden="true" style="top: 0"></div>
+    <div class="edge" aria-hidden="true" style="bottom: 0"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

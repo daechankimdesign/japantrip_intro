@@ -1,7 +1,7 @@
 import { useRef } from 'preact/hooks';
 import { art, ready } from '../art';
 import type { CityKey, Fit } from '../geo';
-import { EASE, FAINT, JET, PULL } from '../motion';
+import { EASE, FAINT, JET, PULL, PEEKS } from '../motion';
 import { isStampStep, type Ink, type Reveal, type State } from '../Reveal';
 import type { Trip } from '../trip';
 
@@ -29,7 +29,7 @@ export function Passport({ app, s, tr, fit, trip, tug, down, exit, pace }: Props
   const book = peek ? pose(fit.h - TALL * PEEK - fit.bookTop, -6, 1) : !up ? pose(exit + (step <= 2 ? 60 : 0), step <= 2 ? -10 : 0, 1) : step === 3 ? pose(8, 0, 0.94) : pose(tug ?? 0, 0, 1);
   const bookMove = held ? 'none'
     : step === 5 || step === 8 ? `transform ${(PULL * pace).toFixed(2)}s ${pace < 1 ? 'cubic-bezier(.3,.18,.72,.8)' : 'cubic-bezier(.5,0,.6,1)'}`
-      : step === 6 || step === 9 ? 'transform .6s cubic-bezier(.5,0,.8,.4)' : peek ? 'transform .9s cubic-bezier(.2,1.25,.4,1)' : up ? `transform .95s ${EASE}` : 'none';
+      : step === 6 || step === 9 ? 'transform .6s cubic-bezier(.5,0,.8,.4)' : peek ? `transform ${PEEKS}` : up ? `transform .95s ${EASE}` : 'none';
   // Until the second stamp it waits just under the screen, drawn already. Then it is hidden, and gives its memory back.
   const seen = step <= 7, leaves = step === 8 ? PULL * pace + 0.1 : 0, struck = s.auto && landed(ink) && s.live;
   const mark = MARK[city], [rx, ry] = mark.rest;

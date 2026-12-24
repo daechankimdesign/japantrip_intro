@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { Fit } from '../geo';
 import { capture, isCalm, PRINT, scaleOf } from '../motion';
-import { inkReady, Painter, PASS, printPass, ROOM, Sheet } from '../paper';
+import { inkReady, outPass, Painter, PASS, printPass, ROOM, Sheet } from '../paper';
 import type { Reveal, State } from '../Reveal';
 import type { Trip } from '../trip';
 
@@ -17,10 +17,10 @@ function Pass({ app, s, trip, scale, pull }: { app: Reveal; s: State; trip: Trip
     const el = canvas.current!, dpr = Math.min(3, devicePixelRatio || 1), sharp = Math.max(1, Math.min(3, scale * dpr));
     const painter = new Painter(el, sharp), show = () => painter.draw(paper, live.current.s.torn && isCalm());
     let frame = 0, last = 0, on = true;
-    painter.setArt(printPass(trip.passenger, trip.there, sharp));
+    painter.setArt(printPass(trip.passenger, outPass(trip), sharp));
     if (pull) paper.pose(pull);
     show();
-    inkReady().then(() => { if (on) { painter.setArt(printPass(trip.passenger, trip.there, sharp)); show(); } });
+    inkReady().then(() => { if (on) { painter.setArt(printPass(trip.passenger, outPass(trip), sharp)); show(); } });
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const { s: now_, app: a } = live.current, dt = Math.min(0.033, (now - last) / 1000 || 0.016);
@@ -74,7 +74,7 @@ export function loop(cx: number, cy: number, rx: number, ry: number) {
 }
 const line = (p: [number, number][]) => 'M' + p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L');
 /** Where she is going, and when it leaves: matches where printPass puts TO and TIME. */
-const WHERE = loop(67, 85.5, 37, 12), WHEN = loop(199, 57, 21, 10.5);
+const WHERE = loop(67, 85.5, 37, 12), WHEN = loop(201.5, 64, 22, 9.5);
 const FIRST = 0.85, SECOND = 1.15, END = 1.9;
 
 interface MarksProps { on: boolean; writing: boolean; /** Seconds before the pen starts. */ after?: number; where?: [number, number][]; when?: [number, number][]; tr: (v: string) => string }
@@ -99,12 +99,13 @@ export function Printer({ app, s, tr, fit, trip, pull }: Props) {
   // First its left side fills the screen, where the circles are drawn.
   const left = fit.w / (242 * size), y = (z: number) => (Math.max(mid, fit.h * 0.47) - mid * z).toFixed(1);
   const desk = look === 0 ? 'translate(0px, 0px) scale(1)' : look < 3 ? `translate(${(-(WALL - 4 - 8 * size) * left).toFixed(1)}px, ${y(left)}px) scale(${left.toFixed(4)})` : `translate(${(fit.w * 0.76 - tip * close).toFixed(1)}px, ${y(close)}px) scale(${close.toFixed(4)})`;
+  const first = trip.name?.trim().split(/\s+/)[0];
   const text = look === 0 ? 0 : look < 3 ? 1 : 2;
   // Once the ticket is out, the printer leaves the picture.
   const inSlot = PEEK - PASS.w, away = look > 0, leave = { transform: `translateX(${away ? -150 : 0}px)`, transition: tr('transform .7s cubic-bezier(.5,0,.75,.3)') };
   return (
     <section aria-hidden={gone || !s.met} class="fill printer" onClick={app.seen} style={{ visibility: gone ? 'hidden' : 'visible', opacity: gone ? 0 : 1, transition: tr('opacity .5s, visibility 0s .5s') }}>
-      {['Printing your ticket', 'Here’s your ticket!', 'Now tear off the stub'].map((title, i) => (
+      {[`Merry Christmas${first ? `, ${first}` : ''}!`, 'Here’s your ticket!', 'Now tear off the stub'].map((title, i) => (
         <div key={i} class="intro" aria-hidden={i !== text} aria-live={i ? 'polite' : undefined} style={{ top: Math.max(26, 84 - fit.lift), opacity: i === text ? 1 : 0, transition: tr(`opacity .4s ${i === text && i ? (i === 2 ? 0.7 : 0.3) : 0}s`) }}>
           <h1>{title}</h1>
         </div>

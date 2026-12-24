@@ -2,7 +2,7 @@
 
 /** What each step of the story shows at the very top and bottom of the screen. Same order as STEP in Reveal. */
 const EDGES: [top: string, bottom: string][] = [
-  ['#F6F7F9', '#E9ECF1'], ['#F6F7F9', '#E9ECF1'], // printer, ticket
+  ['#F1F3F7', '#F1F3F7'], ['#F1F3F7', '#F1F3F7'], // printer, ticket
   ['#060E1A', '#0E2544'], // orbit
   ['#313238', '#313339'], ['#313238', '#313339'], // passport, Tokyo stamp
   ['#F6F2E8', '#CDC7B8'], ['#0F1428', '#232948'], // Tokyo by day, by night
@@ -10,24 +10,30 @@ const EDGES: [top: string, bottom: string][] = [
   ['#F5F1E8', '#C9C5B7'], ['#0B182A', '#1B324E'], // Yokohama by day, by night
   ['#F7F3EA', '#F7F3EA'], ['#F7F3EA', '#F7F3EA'], ['#F7F3EA', '#F7F3EA'], // the days, the ticket home, home
 ];
-let strips: HTMLElement[] = [];
+/** The pages before the flight follow the phone's light or dark mode. They are one flat colour, `--first` in index.html, so that
+ *  the bars match them whichever part Safari looks at. The scenes after them look the same in both modes. */
+const FIRST = 2, DARK = '#14161C', night = matchMedia('(prefers-color-scheme: dark)');
+let now = 0;
+night.addEventListener('change', () => { if (now < FIRST) dressBars(now); });
 
 /** Safari colours its bars after a fixed element at the edge of the screen, and keeps the first colour it finds for as long
  *  as that element stays. So every scene gets two new strips. They are over 10px tall or Safari skips them, and masked, so
  *  nobody sees them. Where it does not look again, it shows the page's own background instead. */
 export function dressBars(step: number) {
-  const [top, bottom] = EDGES[step] ?? EDGES[0], root = document.documentElement;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', top);
+  now = step;
+  const [top, bottom] = step < FIRST && night.matches ? [DARK, DARK] : EDGES[step] ?? EDGES[0], root = document.documentElement;
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => m.setAttribute('content', top));
+  root.style.colorScheme = step < FIRST ? '' : 'light';
   root.style.background = document.body.style.background = top;
-  strips.forEach((s) => s.remove());
-  strips = [['top', top], ['bottom', bottom]].map(([side, colour]) => {
+  // The first two are in index.html, there before the app is.
+  document.querySelectorAll('.edge').forEach((s) => s.remove());
+  for (const [side, colour] of [['top', top], ['bottom', bottom]]) {
     const s = document.createElement('div');
     s.className = 'edge';
     s.ariaHidden = 'true';
     s.style.cssText = `${side}:0;background-color:${colour}`;
     document.body.append(s);
-    return s;
-  });
+  }
 }
 
 /** Safari only shrinks its address bar when the page scrolls. So the page is long behind the stage, which stays where it is,

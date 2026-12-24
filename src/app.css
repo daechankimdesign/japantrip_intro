@@ -13,7 +13,7 @@
   --red: #B3261E; --red-dark: #FF9A8F;
 }
 @media (prefers-contrast: more) { .stage, .locked { --soft: #2C2C31; --soft-dark: #fff; --link: #8F2D00; } }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #fff; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--first); }
 body { position: fixed; inset: 0; touch-action: manipulation; transition: background .5s; }
 /* Two strips that only Safari sees, to colour its bars by: see bars.ts. */
 .edge { position: fixed; left: 0; right: 0; height: 12px; z-index: 99; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, transparent); mask-image: linear-gradient(transparent, transparent); }
@@ -67,8 +67,8 @@ img:not([src]) { visibility: hidden; }
 /* Zoomed in, every finger moves the itinerary. */
 .check.near, .long.roomy .check.near { touch-action: none; }
 /* Behind the question and its button: a blur that grows downwards and has no edge, in two layers. */
-.check-veil { position: absolute; left: -20px; right: -20px; bottom: -20px; height: 290px; pointer-events: none; transition: opacity .3s; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); background: linear-gradient(rgba(234,237,242,0), rgba(234,237,242,.45) 50%); -webkit-mask-image: linear-gradient(transparent, #000 50%); mask-image: linear-gradient(transparent, #000 50%); }
-.check-veil.deep { height: 225px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: linear-gradient(rgba(234,237,242,0), rgba(234,237,242,.78) 45%, rgba(234,237,242,.98) 72%); -webkit-mask-image: linear-gradient(transparent, #000 55%); mask-image: linear-gradient(transparent, #000 55%); }
+.check-veil { position: absolute; left: -20px; right: -20px; bottom: -20px; height: 290px; pointer-events: none; transition: opacity .3s; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); background: linear-gradient(transparent, color-mix(in srgb, var(--first) 45%, transparent) 50%); -webkit-mask-image: linear-gradient(transparent, #000 50%); mask-image: linear-gradient(transparent, #000 50%); }
+.check-veil.deep { height: 225px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: linear-gradient(transparent, color-mix(in srgb, var(--first) 78%, transparent) 45%, color-mix(in srgb, var(--first) 98%, transparent) 72%); -webkit-mask-image: linear-gradient(transparent, #000 55%); mask-image: linear-gradient(transparent, #000 55%); }
 .check-wait { opacity: 0; }
 .check-in { animation: check-in .6s cubic-bezier(.32,.72,0,1); }
 @keyframes check-in { from { opacity: 0; transform: translateY(18px); } }
@@ -77,7 +77,17 @@ img:not([src]) { visibility: hidden; }
 .check-ask { position: absolute; left: 20px; right: 20px; bottom: 98px; text-align: center; font-size: var(--title); line-height: 1.3; word-break: keep-all; }
 
 /* printer */
-.printer { background: linear-gradient(180deg, #F6F7F9 0%, #E9ECF1 100%); }
+.printer { background: var(--first); }
+.check .bar-next { background: #1C1C1E; color: #fff; }
+/* These pages follow the phone's dark mode. The papers stay paper. */
+@media (prefers-color-scheme: dark) {
+  .check, .printer { color: #fff; }
+  .check .bar-next { background: #fff; color: #1C1C1E; }
+  .check-page { box-shadow: 0 2px 5px rgba(0,0,0,.4), 0 16px 36px rgba(0,0,0,.5); }
+  .printer .device { background: linear-gradient(90deg, #1D2027 0%, #2B2F39 55%, #363B47 88%, #262A33 100%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12), 0 2px 5px rgba(0,0,0,.4), 0 18px 40px rgba(0,0,0,.5); }
+  .printer .slot { background: linear-gradient(90deg, #050609, #14161C); box-shadow: 1.5px 0 0 rgba(255,255,255,.2), inset 2px 0 4px rgba(0,0,0,.7); }
+  .printer .tug.by-day { color: #fff; }
+}
 .intro { position: absolute; left: 32px; right: 32px; }
 .desk { position: absolute; inset: 0; transform-origin: 0 0; }
 .device { position: absolute; left: -24px; border-radius: 0 26px 26px 0; background: linear-gradient(90deg, #DDE1E8 0%, #F3F5F8 55%, #FFFFFF 88%, #E8EBF0 100%); box-shadow: inset 0 0 0 .5px rgba(30,40,66,.12), inset 0 -10px 18px rgba(30,40,66,.06), 0 2px 5px rgba(30,40,66,.12), 0 18px 40px rgba(30,40,66,.16); }
@@ -356,8 +366,8 @@ h3[data-dot]::before { left: -33px; top: auto; bottom: 13.5px; width: 13px; heig
 .codes small { font-size: var(--foot); color: var(--soft); }
 .code { font-size: var(--title); -webkit-user-select: text; user-select: text; font-variant-numeric: tabular-nums; }
 .codes button { min-width: 88px; height: 44px; padding: 0 18px; border-radius: 22px; font-size: var(--sub); font-weight: 600; transition: background .2s, color .2s; }
+.sheet > a.store.store { height: 44px; margin: 4px 0 -8px; background: none; color: #1C1C1E; font-size: var(--sub); }
 .sheet > a { display: flex; align-items: center; justify-content: center; height: 52px; margin-top: 16px; border-radius: 26px; background: #1C1C1E; color: #fff; font-size: var(--body); font-weight: 600; text-decoration: none; }
-.sheet > a.store { height: 44px; margin: 4px 0 -8px; background: none; color: #1C1C1E; font-size: var(--sub); }
 
 /* The shortest phones shrink these below a comfortable tap: the target stays bigger than the drawing. */
 .sheet-head button, .codes button { position: relative; }

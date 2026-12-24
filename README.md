@@ -10,6 +10,8 @@ A phone web app that reveals a trip: print the ticket, tear it, zoom out from Se
 4. Commit `trip.sealed` and `sealed/`, and merge to `main`: GitHub Actions builds and publishes the site. To host it elsewhere, run `npm run build` and publish the `dist` folder. The build stops if the trip has not been sealed.
 5. Print `ticket-qr.png`.
 
+Opened without the QR code, for example from a bookmark, the page asks for it and can scan it with the camera. The picture stays on the phone.
+
 Changed something later? Repeat steps 3 and 4. The printed QR code keeps working as long as you keep `.trip-key`.
 
 ### The days

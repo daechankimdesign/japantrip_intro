@@ -117,7 +117,7 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
 
   // Two moves on top of each other, both from orbit to street: the ground itself, and the camera over it.
   const falling = dive ? FALLING : 'transform 0s', over = high ? (index ? camera(0, 0, 1) : OVER_JAPAN) : camera(base.x, base.y, REST);
-  // Over Japan the view pans slowly after the landing. The fall starts from wherever that has got to.
+  // Over Japan the view goes up with the passport after the landing. The fall starts from wherever that has got to.
   const panned = !index && step === 2 && s.arrived, panning = panned ? PANNING : dive ? FALLING.replace('transform', 'translate') : 'translate 0s';
   // Once down, the map lies still. (Easing from the end of the fall to "none" would unwind the whole fall in a swirl.)
   const fall = high || dive ? mapAt(c.fall, high ? 0 : 1) : 'none';
@@ -135,7 +135,7 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
     <section aria-hidden={!here} inert={!here} aria-label={c.title} class="fill" style={{ '--glow': hue.glow, '--late': `${late.toFixed(2)}s`, overflow: 'hidden', opacity: seen || primed ? 1 : 0, visibility: (seen && !covered) || primed ? 'visible' : 'hidden', transition: tr(index && step < 8 ? `opacity .6s, visibility 0s ${seen ? 0 : 0.6}s` : covered ? 'visibility 0s .8s' : 'none') }}>
       <div class="origin" style={{ width: ART.w, height: ART.h, transform: `translate(${fit.x.toFixed(2)}px, ${fit.y.toFixed(2)}px) scale(${fit.m.toFixed(5)})` }}>
         <div class="origin art pan" {...pan}>
-          <div class="origin art" style={{ transform: over, translate: panned ? drift(fit) : '0px 0px', transition: tr(`${falling}, ${panning}`) }}>
+          <div class="origin art" style={{ transform: over, translate: !index && step <= 2 ? drift(fit, panned) : '0px 0px', transition: tr(`${falling}, ${panning}`) }}>
             {(high || dive) && (
               <div aria-hidden="true" class="fill still" style={{ opacity: primed ? FAINT : index || !high ? 1 : 0, visibility: high ? 'inherit' : 'hidden', transition: tr(`opacity .3s, visibility 0s ${dive ? DIVE.fall - 0.03 : 0}s`) }}>
                 {c.fall.sats.map((g) => (
