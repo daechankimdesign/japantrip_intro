@@ -22,7 +22,7 @@ const SETTLE = { still: 0.25, long: 0.6, far: 150 };
 export function Photo({ stop, n = 0, wanted = true }: { stop: Stop; n?: number; wanted?: boolean }) {
   const url = usePhoto(stop.photos?.[n]?.file, wanted), hue = PAINT[[...stop.id].reduce((a, c) => (a * 7 + c.charCodeAt(0)) % 997, 7) % PAINT.length], words = (stop.local || stop.short || stop.name).split(' '), sign = words[0].length > 2 ? words[0] : words.join('');
   // Two lines at most, as large as the frame allows.
-  const size = Math.min(22, 80 / (sign.length > 4 ? Math.ceil(sign.length / 2) + (/^[\x00-\x7f]/.test(sign) ? -1 : 0.3) : sign.length));
+  const size = Math.min(22, 80 / (sign.length > 5 ? Math.ceil(sign.length / 2) + (/^[\x00-\x7f]/.test(sign) ? -1 : 0.3) : sign.length));
   return (
     <span class="photo">
       {url ? <img src={url} alt="" draggable={false} /> : <span aria-hidden="true" class="sign" style={{ background: hue, fontSize: `${size.toFixed(1)}cqw` }} lang="ja">{url === null && sign}</span>}
@@ -68,21 +68,27 @@ function Tiles({ stops, dark, shown, current, wait, fit, cam, taller, moved, tr,
     const on = (v: Point): Point => [v[0] * z + x, v[1] * z + y], back = (v: Point) => `${((v[0] - x) / z).toFixed(2)} ${((v[1] - y) / z).toFixed(2)}`;
     const [l, t, r, low] = sight(fit), rows = Math.ceil(stops.length / Math.max(1, Math.floor((r - l) / (MINI.w + MINI.gap)))), box: [number, number, number, number] = [l, t, r, Math.max(low - me.taller / fit.m, Math.min(low, t + rows * (MINI.h + MINI.gap) + 16))];
     const free = me.home.map(on), real = stops.map((q) => on(q.real)), go = (leans: Point[]) => real.map((q, i): Point => [q[0] + leans[i][0], q[1] + leans[i][1]]);
-    const best = hold(go(me.leans), real, box), clock = performance.now();
+    // Worked out only when it is needed: it can take longer than a frame.
+    let found: Point[] | undefined;
+    const best = () => (found ??= hold(go(me.leans), real, box)), clock = performance.now();
     // How far the map itself has just moved.
     const went = Math.hypot(x - me.map[0], y - me.map[1]);
     me.map = [x, y];
     const stay = ({ leans, out, more }: Kept) => within(within(go(leans), out, box).map(([p, q], i): Point => [p + more[i][0], q + more[i][1]]), out, box);
     // The last slow bit of a glide counts as still.
     if (went > 1.2) me.moved = clock;
-    let at = me.kept && me.kept.leans.length === best.length ? stay(me.kept) : best;
+    const kept = !!me.kept && me.kept.leans.length === real.length && !(jump || isCalm() || clock < me.from);
+    let at = kept ? stay(me.kept!) : best();
     const loose = (so: Point[]) => so.some((p, i) => { const end = tip(p, real[i], box); return Math.hypot(p[0] - end.at[0], p[1] - end.at[1]) > SETTLE.far; });
     const rested = clock - me.moved > SETTLE.still * 1000 && (me.tried < me.moved || clock - me.tried > 400), bad = (so: Point[]) => crowded(so, real, box) || loose(so), wrong = bad(at);
     if (!wrong) me.wrong = clock;
-    const fresh = !me.kept || at === best || jump || isCalm() || clock < me.from;
+    const fresh = !kept;
     if (fresh || (rested && (wrong || tangled(at, real, box))) || (wrong && clock - me.wrong > SETTLE.long * 1000)) {
       // Only what is in the way moves, when that is enough. If nothing helps, it stays as it is.
-      const next = fresh ? best : [hold(at, real, box, false), hold(at, real, box), best].find((so) => !bad(so) && !tangled(so, real, box)) ?? (wrong ? best : at);
+      const fine = (so: Point[]) => !bad(so) && !tangled(so, real, box);
+      let next = fresh ? at : hold(at, real, box, false);
+      if (!fresh && !fine(next)) next = hold(at, real, box);
+      if (!fresh && !fine(next)) next = fine(best()) || wrong ? best() : at;
       at = next;
       me.tried = clock;
       const leans = lean(at, real, box), out = edging(real, box), bare = within(go(leans), out, box);
