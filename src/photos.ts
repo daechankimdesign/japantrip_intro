@@ -14,14 +14,21 @@ async function find(name: string): Promise<string> {
   const box = await (await fetch(sealed[`../sealed/${name}.bin`])).arrayBuffer();
   return URL.createObjectURL(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.slice(0, 12) }, key!, box.slice(12))], { type: 'image/webp' }));
 }
-/** The photo's address once it is here. A photo that cannot be opened stays undefined, and the name is shown instead. */
+/** The photo's address once it is here. Undefined while it is on its way, null when there is none or it cannot be opened. */
 export function usePhoto(name: string | undefined, wanted: boolean) {
-  const [url, set] = useState(name && here.get(name));
+  const [url, set] = useState<string | null | undefined>(name ? here.get(name) : null);
   useEffect(() => {
-    if (!name || !wanted || here.has(name)) return set(name && here.get(name));
+    if (!name || !wanted || here.has(name)) return set(name ? here.get(name) : null);
     let on = true;
-    if (!known.has(name)) known.set(name, find(name).then((u) => { here.set(name, u); return u; }));
-    known.get(name)!.then((u) => { if (on) set(u); }, () => known.delete(name));
+    if (!known.has(name)) known.set(name, find(name).then(async (u) => {
+      // Decoded before it is shown, so that nothing that moves has to wait for it.
+      const img = new Image();
+      img.src = u;
+      await img.decode().catch(() => {});
+      here.set(name, u);
+      return u;
+    }));
+    known.get(name)!.then((u) => { if (on) set(u); }, () => { known.delete(name); if (on) set(null); });
     return () => { on = false; };
   }, [name, wanted]);
   return url;

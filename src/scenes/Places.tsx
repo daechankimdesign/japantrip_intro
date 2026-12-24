@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { crowded, edging, hold, lean, MINI, sight, spread, tangled, tip, within, type Cam, type Fit, type Stop } from '../geo';
 import { Dot } from './Connector';
-import { isCalm } from '../motion';
+import { FAINT, isCalm } from '../motion';
 import { usePhoto } from '../photos';
 
 type Point = [x: number, y: number];
@@ -17,14 +17,15 @@ const LAND = 0.5;
     Wrong is a tile on another or on its own dot, one with a line longer than `far`, screen px, or, at rest, lines that cross. */
 const SETTLE = { still: 0.25, long: 0.6, far: 150 };
 
-/** One framed photo. Until there is one, its name in Japanese fills the frame like a shop sign. */
+/** One framed photo. Until there is one, its name in Japanese fills the frame like a shop sign.
+    While the photo is still coming there is only the colour: the first Japanese letters alone take a phone a third of a second. */
 export function Photo({ stop, n = 0, wanted = true }: { stop: Stop; n?: number; wanted?: boolean }) {
   const url = usePhoto(stop.photos?.[n]?.file, wanted), hue = PAINT[[...stop.id].reduce((a, c) => (a * 7 + c.charCodeAt(0)) % 997, 7) % PAINT.length], words = (stop.local || stop.short || stop.name).split(' '), sign = words[0].length > 2 ? words[0] : words.join('');
   // Two lines at most, as large as the frame allows.
   const size = Math.min(22, 80 / (sign.length > 4 ? Math.ceil(sign.length / 2) + (/^[\x00-\x7f]/.test(sign) ? -1 : 0.3) : sign.length));
   return (
     <span class="photo">
-      {url ? <img src={url} alt="" draggable={false} /> : <span aria-hidden="true" class="sign" style={{ background: hue, fontSize: `${size.toFixed(1)}cqw` }} lang="ja">{sign}</span>}
+      {url ? <img src={url} alt="" draggable={false} /> : <span aria-hidden="true" class="sign" style={{ background: hue, fontSize: `${size.toFixed(1)}cqw` }} lang="ja">{url === null && sign}</span>}
     </span>
   );
 }
@@ -39,7 +40,7 @@ export function Stars({ stop, small }: { stop: Stop; small?: boolean }) {
   );
 }
 
-interface Tiles { stops: Stop[]; /** The colour of the frames by night. */ dark?: string; shown: boolean; mounted: boolean; wait: number; fit: Fit; /** Where the camera rests for these. */ cam: Cam; /** How much the card has grown. */ taller: number; moved: Set<() => void>; tr: Tr; pick: (k: number) => void }
+interface Tiles { stops: Stop[]; /** The colour of the frames by night. */ dark?: string; shown: boolean; /** It is their turn, also while one of them is open. */ current: boolean; mounted: boolean; wait: number; fit: Fit; /** Where the camera rests for these. */ cam: Cam; /** How much the card has grown. */ taller: number; moved: Set<() => void>; tr: Tr; pick: (k: number) => void }
 /** An arrangement of the tiles: how each stands from its place, the space it leaves at the edge, and how much further the others have pushed it. */
 interface Kept { leans: Point[]; out: number[]; more: Point[] }
 /** The small framed tiles on the whole-city map, each tied to its real spot by a line. */
@@ -47,7 +48,7 @@ export const MiniTiles = (p: Tiles) => (p.mounted && p.stops.length ? <Tiles {..
 
 /** While the map is dragged the tiles go with it, but stay on the screen, and their lines follow: to a dot on the place while
     it shows, to an arrow towards it when it does not. All of it is set by hand here, in step with the map. */
-function Tiles({ stops, dark, shown, wait, fit, cam, taller, moved, tr, pick }: Tiles) {
+function Tiles({ stops, dark, shown, current, wait, fit, cam, taller, moved, tr, pick }: Tiles) {
   const layer = useRef<HTMLDivElement>(null), tiles = useRef<(HTMLButtonElement | null)[]>([]), leads = useRef<SVGSVGElement>(null);
   // Where each stands on the map when nothing has been dragged. Map px.
   const { home, leans } = useMemo(() => {
@@ -136,16 +137,20 @@ function Tiles({ stops, dark, shown, wait, fit, cam, taller, moved, tr, pick }: 
     moved.add(go);
     return () => { moved.delete(go); cancelAnimationFrame(run.current.frame); };
   }, []);
-  const see = { opacity: shown ? 1 : 0, visibility: shown ? 'visible' : 'hidden' };
+  // They arrive one after the other each time it is their turn, but not when they only come back from an open place.
+  const came = useRef(false), first = shown && !came.current, arriving = shown || (current && came.current) ? ' arriving' : '';
+  useEffect(() => { came.current = current && (shown || came.current); }, [shown, current]);
+  // Before their turn they are drawn already, too faint to see and out of reach.
+  const see = { opacity: shown ? 1 : FAINT, pointerEvents: shown ? 'auto' : 'none' } as const;
   return (
     <div ref={layer} class="origin art minis still">
-      <svg ref={leads} aria-hidden="true" class="leads still arriving" width="390" height="844" viewBox="0 0 390 844" style={{ ...see, animationDelay: `${wait}s`, transition: tr(shown ? `opacity .45s ${LAND}s, visibility 0s` : 'opacity .25s, visibility 0s .25s') }}>
+      <svg ref={leads} aria-hidden="true" class={`leads still${arriving}`} width="390" height="844" viewBox="0 0 390 844" style={{ opacity: see.opacity, animationDelay: `${wait}s`, transition: tr(first ? 'none' : shown ? `opacity .45s ${LAND}s` : 'opacity .25s') }}>
         {/* Every line first, then every dot, so that no line crosses a dot. The cards come after both. */}
         {['lead-ring', 'lead-core'].map((of) => <g key={of}>{stops.map((q) => <path key={q.id} class={of} />)}</g>)}
         <g>{stops.map((q) => <g key={q.id}><Dot /></g>)}</g>
       </svg>
       {stops.map((q, k) => (
-        <button key={q.id} ref={(el) => { tiles.current[k] = el; }} type="button" class={`mini arriving${dark ? ' by-night' : ''}`} onClick={() => pick(k)} aria-label={[q.name, q.kind].filter(Boolean).join(', ')} style={{ '--tile': dark, left: home[k][0], top: home[k][1], ...see, animationDelay: `${(wait + k * 0.09).toFixed(2)}s`, transition: tr(shown ? `opacity .45s ${LAND}s, visibility 0s` : 'opacity .25s, visibility 0s .25s') }}>
+        <button key={q.id} ref={(el) => { tiles.current[k] = el; }} type="button" tabIndex={shown ? 0 : -1} aria-hidden={!shown} class={`mini${arriving}${dark ? ' by-night' : ''}`} onClick={() => pick(k)} aria-label={[q.name, q.kind].filter(Boolean).join(', ')} style={{ '--tile': dark, left: home[k][0], top: home[k][1], ...see, animationDelay: `${(wait + k * 0.09).toFixed(2)}s`, transition: tr(first ? 'none' : shown ? `opacity .45s ${LAND}s` : 'opacity .25s') }}>
           <Photo stop={q} /><b>{q.short || q.name}</b>{q.kind && <small>{q.kind}</small>}
         </button>
       ))}

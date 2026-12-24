@@ -72,14 +72,69 @@ export function nameShift(f: Fit, cam: Cam, q: Pin): number {
   const left = (-f.x / f.m - cam.x) / cam.z, right = left + f.w / f.m / cam.z, half = nameHalf(q.name);
   return Math.max((left - q.at[0]) / 0.86 + half, Math.min((right - q.at[0]) / 0.86 - half, q.tag ?? 0));
 }
+/** Half the width of each name on the screen, and how far it stands aside, in art px. */
+export const labels = (f: Fit, cam: Cam, pins: Pin[]) => pins.map((q) => ({ half: nameHalf(q.name) * MARK.size * 0.9 + 4, by: nameShift(f, cam, q) * MARK.size }));
+type Label = ReturnType<typeof labels>[number];
+/** Where the landmarks stand while the map moves under them. `want`: where each would, `places`: where they really are, `last`:
+    where they stood a moment ago. One that would leave the part that shows waits at its edge, with space for its arrow there.
+    When another is in its way it takes the nearest free spot, and stays there as long as that is free. */
+export function stay(want: Point[], places: Point[], names: Label[], box: Box, last: Point[] = []): Point[] {
+  const [l, t, r, b] = box, wide = names.map(({ half, by }) => [Math.max(MARK.side, half - by), Math.max(MARK.side, half + by)]);
+  // The arrow needs its space once the place comes out from under the picture.
+  const room = (over: number, most: number) => most * Math.min(1, Math.max(0, (over - 14) / 40));
+  const lim = places.map(([x, y], i) => {
+    const [w, e] = wide[i], x0 = l + w, x1 = r - e, y0 = t - 12 + MARK.up, y1 = b - MARK.down;
+    return [x0 + room(x0 - x, Math.max(0, 48 - w)), y0 + room(y0 - y - 26, 29), x1 - room(x - x1, Math.max(0, 48 - e)), y1 - room(y - y1, 17)];
+  });
+  const into = (i: number, [x, y]: Point): Point => [Math.max(lim[i][0], Math.min(lim[i][2], x)), Math.max(lim[i][1], Math.min(lim[i][3], y))];
+  const at = want.map((p, i) => into(i, p)), moved = at.map((p, i) => Math.hypot(p[0] - places[i][0], p[1] - places[i][1]));
+  // The picture, the name, and what stands at the end of the line.
+  const parts = (i: number, p: Point): Box[] => {
+    const [x, y] = p, { half, by } = names[i], end = tie(p, places[i], names[i], box)?.at;
+    return [[x - MARK.side, y - MARK.up, x + MARK.side, y + 20], [x + by - half, y + 21, x + by + half, y + MARK.down], ...(end ? [[end[0] - 6, end[1] - 6, end[0] + 6, end[1] + 6] as Box] : [])];
+  };
+  const touch = (one: Box[], two: Box[]) => one.reduce((sum, a) => sum + two.reduce((s, c) => s + Math.max(0, Math.min(a[2], c[2]) - Math.max(a[0], c[0])) * Math.max(0, Math.min(a[3], c[3]) - Math.max(a[1], c[1])), 0), 0);
+  const stand = at.map((p, i) => parts(i, p));
+  // Those furthest from their places give way to the others.
+  const order = at.map((_, i) => i).sort((i, j) => moved[i] - moved[j]);
+  order.forEach((i, n) => {
+    if (moved[i] <= 1) return;
+    const others = order.filter((j, m) => m < n || moved[j] <= 1).map((j) => stand[j]).filter((o) => o !== stand[i]);
+    const over = (p: Point) => { const mine = parts(i, p); return others.reduce((sum, o) => sum + touch(mine, o), 0); };
+    if (over(at[i]) < 12) return;
+    const kept = last[i] && into(i, last[i]);
+    if (kept && Math.hypot(kept[0] - at[i][0], kept[1] - at[i][1]) < 220 && over(kept) < 1) at[i] = kept;
+    else {
+      let least = Infinity, best = at[i];
+      for (let y = lim[i][1]; y <= lim[i][3]; y += 9) for (let x = lim[i][0]; x <= lim[i][2]; x += 9) {
+        const o = over([x, y]), cost = Math.hypot(x - at[i][0], y - at[i][1]) + (o ? 500 + o : 0);
+        if (cost < least) { least = cost; best = [x, y]; }
+      }
+      at[i] = best;
+    }
+    stand[i] = parts(i, at[i]);
+  });
+  return at;
+}
+/** What ties a landmark to its place when it does not stand on it: the end of its line, on the place, or an arrow just outside
+    the landmark while the place is out of sight. Nothing while the place is under the landmark itself. */
+export function tie([x, y]: Point, place: Point, { half, by }: Label, [l, t, r, b]: Box): (Tip & { from: Point }) | null {
+  const from: Point = [x, y - 20], dx = place[0] - x, dy = place[1] - from[1], long = Math.hypot(dx, dy) || 1;
+  const on = (s: number) => { const u = (dx / long) * s, v = (dy / long) * s - 20; return (Math.abs(u) < MARK.side && v > -MARK.up && v < 21) || (Math.abs(u - by) < half && v >= 19 && v < MARK.down); };
+  let out = 0;
+  for (let s = 0; s < 170; s += 3) if (on(s)) out = s + 3;
+  if (long < out + 4) return null;
+  if (place[0] >= l + 2 && place[0] <= r - 2 && place[1] >= t - 6 && place[1] <= b) return { from, at: place };
+  const s = out + 11;
+  return { from, at: [Math.min(r - 8, Math.max(l + 8, from[0] + (dx / long) * s)), from[1] + (dy / long) * s], turn: (Math.atan2(dy, dx) * 180) / Math.PI };
+}
 /** On a short screen the northern landmarks lie behind the title. They wait just under it, each in a free spot and in
     their true order from left to right, until she
     drags the map down to where they really are. Gives how far each stands from its place, in art px. */
 export function perch(f: Fit, cam: Cam, pins: Pin[]): Point[] {
   const [l, , r] = sight(f), top = (152 - f.lift - f.y) / f.m + MARK.up, floor = (f.h - CARD - f.y) / f.m - MARK.down;
   const real = pins.map((q): Point => [cam.x + q.at[0] * cam.z, cam.y + q.at[1] * cam.z]), at = real.map(([x, y]): Point => [x, y]);
-  // Room for the arrow in the name of one that waits.
-  const name = pins.map((q, i) => ({ half: nameHalf(q.name) * MARK.size * 0.9 + (real[i][1] < top - 1 ? 13 : 4), by: nameShift(f, cam, q) * MARK.size }));
+  const name = labels(f, cam, pins);
   // Two landmarks touch when the picture or the name of one meets the picture or the name of the other.
   const parts = (i: number, [x, y]: Point): Box[] => [[x - MARK.side, y - MARK.up, x + MARK.side, y + 20], [x + name[i].by - name[i].half, y + 21, x + name[i].by + name[i].half, y + MARK.down]];
   const touch = (i: number, p: Point, j: number, q: Point) => parts(i, p).reduce((sum, a) => sum + parts(j, q).reduce((s, b) => s + Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])), 0), 0);
@@ -236,10 +291,16 @@ export function rise(f: Fit, mid: number, short: number, room: number): number {
 }
 /** The camera over everything on the ground: from orbit to where the city map rests. */
 export const camera = (x: number, y: number, z: number) => `translate(${x.toFixed(3)}px, ${y.toFixed(3)}px) scale(${z.toFixed(5)})`;
-/** Close over Japan, with Tokyo at 300, 390. The crossing ends here and the dive into Tokyo begins here. */
-export const OVER_JAPAN = camera(-446, -601, 2.15);
-/** After the landing the view pans slowly by this much, until Japan stands clear above the passport. */
-export const DRIFT = '50px -92px';
+/** Close over Japan, with Tokyo at 245, 390, so that it and its label stand in the middle. The crossing ends here and the dive
+    into Tokyo begins here. */
+export const OVER_JAPAN = camera(-501, -601, 2.15);
+/** The orbit picture ends just east of Tokyo. This strip of sea goes on from there, in px of the picture's 390 x 844. */
+export const EAST = { left: 388, top: 200, width: 35, height: 644 };
+/** After the landing the view pans slowly up or down by this much, in map px, until the two cities stand half way between the
+    title and the passport, on every screen. 442: the middle of the pin and the label under it. */
+export const settle = (f: Fit) => Math.round(((160 - f.lift + f.h - 289) / 2 - f.y) / f.m - 442);
+/** The same, as the scenes use it. */
+export const drift = (f: Fit) => `0px ${settle(f)}px`;
 
 // ---------------------------------------------------------------- the cities
 /** The satellite square around Tokyo, laid on the orbit picture so that it stays crisp when the camera comes close. */

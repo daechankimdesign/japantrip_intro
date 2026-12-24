@@ -15,10 +15,8 @@ const TABS: [View, string, string][] = [
   ['food', 'Food', 'M4 1.8 V5.2 A2 2 0 0 0 8 5.2 V1.8 M6 1.8 V14.4 M12 14.4 V1.8 C10.4 2.8 9.9 5 9.9 8.6 H12'],
 ];
 const isStop = (q: Pin | Stop): q is Stop => !('side' in q);
-const facts = (q: Pin | Stop) => {
-  const known = [q.closed ? `Closed ${q.closed}` : q.open, q.price], side = isStop(q) ? '' : q.side;
-  return [side, ...(isStop(q) || known.some(Boolean) ? known : [q.about])].filter(Boolean).join(' · ');
-};
+/** The line under a name in the list. What it is; when it opens and what it costs is inside. */
+const facts = (q: Pin | Stop) => (isStop(q) ? [q.about || q.kind] : [q.side, q.about]).filter(Boolean).join(' · ');
 
 type Scroller = Pick<JSX.HTMLAttributes<HTMLDivElement>, 'onWheel' | 'onTouchStart' | 'onTouchMove'>;
 /** This leaves the page. */
@@ -48,7 +46,7 @@ function Details({ q, days, soft, line, night, room, grow, full, setFull, scroll
   const map = q.address && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([q.local || q.name, q.address].join(' '))}`;
   useLayoutEffect(() => { box.current!.scrollTop = 0; setFull(all.current!.offsetHeight); }, [q.id]);
   const rows: [string, ComponentChildren][] = [
-    ['Order', q.order], ['Price', q.price], ['Payment', q.pay], ['Booking', q.book], ['Station', q.station],
+    ['Try', q.order], ['Price', q.price], ['Payment', q.pay], ['Booking', q.book], ['Station', q.station],
     ['Address', map && <><span lang="ja">{q.address}</span><a href={map} target="_blank" rel="noopener" aria-label={`Open ${q.name} in Google Maps`}>Open in Maps<Out /></a></>],
     ['Website', q.site && <a href={q.site} target="_blank" rel="noopener">{q.site.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}<Out /></a>],
   ];

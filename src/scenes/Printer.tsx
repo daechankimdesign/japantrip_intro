@@ -56,7 +56,7 @@ function Pass({ app, s, trip, scale, pull }: { app: Reveal; s: State; trip: Trip
     <>
       <canvas ref={canvas} role="img" aria-label={`Jeju Air boarding pass: ${facts}`} class="pass-paper" style={{ left: -ROOM.left, top: -ROOM.y, width: PASS.w + ROOM.left + ROOM.right, height: PASS.h + ROOM.y * 2 }} />
       <div
-        class="stub" role="button" tabIndex={s.step === 1 && s.look === 3 ? 0 : -1} aria-label="Tear off the right tip"
+        class="stub" role="button" tabIndex={s.step === 1 && s.look === 3 ? 0 : -1} aria-label="Tear off the stub on the right"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onKeyDown={(e) => { if (s.step === 1 && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); app.next(); } }}
       />
@@ -103,10 +103,10 @@ export function Printer({ app, s, tr, fit, trip, pull }: Props) {
   // Once the ticket is out, the printer leaves the picture.
   const inSlot = PEEK - PASS.w, away = look > 0, leave = { transform: `translateX(${away ? -150 : 0}px)`, transition: tr('transform .7s cubic-bezier(.5,0,.75,.3)') };
   return (
-    <section aria-hidden={gone} class="fill printer" onClick={app.seen} style={{ visibility: gone ? 'hidden' : 'visible', opacity: gone ? 0 : 1, transition: tr('opacity .5s, visibility 0s .5s') }}>
-      {[['One moment, please', 'A ticket is on its way.'], ['Here it is!', 'Where to, and when.'], ['Now tear off the tip', s.waiting ? 'One moment' : 'Slide from left to right.']].map(([title, line], i) => (
+    <section aria-hidden={gone || !s.met} class="fill printer" onClick={app.seen} style={{ visibility: gone ? 'hidden' : 'visible', opacity: gone ? 0 : 1, transition: tr('opacity .5s, visibility 0s .5s') }}>
+      {['Printing your ticket', 'Here’s your ticket!', 'Now tear off the stub'].map((title, i) => (
         <div key={i} class="intro" aria-hidden={i !== text} aria-live={i ? 'polite' : undefined} style={{ top: Math.max(26, 84 - fit.lift), opacity: i === text ? 1 : 0, transition: tr(`opacity .4s ${i === text && i ? (i === 2 ? 0.7 : 0.3) : 0}s`) }}>
-          <h1>{title}</h1><p>{line}</p>
+          <h1>{title}</h1>
         </div>
       ))}
       <div class="desk" style={{ transform: desk, transition: tr(look < 3 ? 'transform 1.1s cubic-bezier(.5,0,.15,1)' : 'transform 1.5s cubic-bezier(.6,0,.2,1)') }}>
@@ -121,6 +121,7 @@ export function Printer({ app, s, tr, fit, trip, pull }: Props) {
         </div>
       </div>
       </div>
+      <p class="tug by-day still" aria-live="polite" style={{ top: fit.hintTop, opacity: look === 3 && (!s.torn || s.waiting) ? 1 : 0, transition: tr(look === 3 && !s.torn ? 'opacity .5s 1.1s' : 'opacity .2s') }}>{look === 3 && (s.waiting ? <span>One moment</span> : <span>Tear it from top to bottom</span>)}</p>
     </section>
   );
 }

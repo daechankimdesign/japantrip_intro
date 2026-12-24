@@ -32,9 +32,13 @@ Each city has three tabs. `landmarks` are the four drawn buildings: delete one t
 
 The last page shows a map of Narita when the flight home leaves from `NRT`. Add `"terminal": "Terminal 3"` to `home` to name the orange terminal on it.
 
+Give `there` and `home` a `day`, such as `"2027-02-20"`, and the last page opens each flight straight in Flighty. That works for the airlines listed in `src/scenes/FlightySheet.tsx`, now only Jeju Air: Flighty's number for another airline is in the source of any flight page shared from its app. Without a `day` she copies the flight numbers.
+
 `ticket` in `trip.json` holds the airline's own itinerary. With it, the last page offers it as a PDF, made on her phone, so no readable copy is published. Leave it out and the button goes away. Its shape is `Ticket` in `src/trip.ts`.
 
-For a place, only `name` is required. `closed` is the days it is shut, best as trip dates such as "Mon 22 Feb", and greys out those days in the open place, and shows as text in the list. The days themselves come from `itinerary`, written like "Sat 20 Feb". Leave out days that do not fall in the trip. `latlng` is where the tile points; a place outside the map gets an arrow at its edge. `rating` is Google's score and stays off the tile until you fill it in. `note`, `order`, `book` (booking), `pay` (payment), `station` and `site` add lines to the open place. The address opens Google Maps. Photos are WebP files in `photos/`. Without one, the frame shows the `local` name.
+With `ticket` and `name` (her name), the story opens on that itinerary and asks whether she is the one on it. Her yes sends it away and the ticket starts printing. Leave out either one and the story starts with the printer.
+
+For a place, only `name` is required. `closed` is the days it is shut, best as trip dates such as "Mon 22 Feb", and greys out those days in the open place. `about` is the line under the name in the list: keep it to about 40 letters, or it is cut off. The days themselves come from `itinerary`, written like "Sat 20 Feb". Leave out days that do not fall in the trip. `latlng` is where the tile points; a place outside the map gets an arrow at its edge. `rating` is Google's score and stays off the tile until you fill it in. `note`, `order`, `book` (booking), `pay` (payment), `station` and `site` add lines to the open place. The address opens Google Maps. Photos are WebP files in `photos/`. Without one, the frame shows the `local` name.
 
 ## Privacy
 
@@ -46,6 +50,8 @@ For a place, only `name` is required. `closed` is the days it is shut, best as t
 - `npx vite build --mode preview` makes a build with your `trip.json` in plain text. For your own eyes only: never publish it.
 - The ticket is a sheet of paper simulated in `src/paper.ts`; the timing of the dive is `DIVE` in `src/motion.ts`.
 - `npm test` checks the layout on every phone shape, the map coordinates and the sealing.
+- `npm run limits` plays the whole story in Chrome on a slowed-down processor and fails if a scene freezes for more than 50 ms or holds more than 80 MB of pictures. `-- --why` says what a freeze was spent on, and `-- --kbps 400` times the story on a weak connection.
+- After changing a picture in `src/art/`, run `python3 scripts/light.py`. It makes the small copies that a weak connection gets first.
 - After the last page, reloading the same tab returns to the flights, so coming back from Flighty does not restart the story. The circling arrow on that page replays it.
 
 Map data © OpenStreetMap contributors, Overture Maps Foundation. Imagery © ESA WorldCover 2021, contains modified Copernicus Sentinel data.
