@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import bird from '../friends/bird.webp';
+import bird from '../friends/bird.webp?inline';
 import { art } from '../art';
 import { CARD, LIST } from '../geo';
 import type { Pin, Stop, View } from '../geo';

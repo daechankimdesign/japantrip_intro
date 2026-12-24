@@ -2,11 +2,13 @@
 // On a weak connection a small copy of every picture comes first, so that the story never stops, and the full one replaces
 // it as soon as there is time. With Data Saver on, it stays with the small ones.
 const full = import.meta.glob<string>('./art/*.webp', { query: '?url', import: 'default', eager: true });
+/** The cutouts of the friends are small already: there is one copy of each. */
+const friends = import.meta.glob<string>(['./friends/sleigh.webp', './friends/house.webp'], { query: '?url', import: 'default', eager: true });
 const light = import.meta.glob<string>('./art/light/*.webp', { query: '?url', import: 'default', eager: true });
 
 /** What a scene cannot open without. */
 export const NEEDS: Record<number, string[]> = {
-  2: ['earth', 'earth_east', 'g_t360'],
+  2: ['sleigh', 'earth', 'earth_east', 'g_t360'],
   3: ['cover', 'tokyo_day', 'g_t90', 'g_t22'],
   4: ['page', 'stamp_tokyo'],
   5: ['sensoji', 'skytree', 'ttower', 'shibuya'],
@@ -14,7 +16,7 @@ export const NEEDS: Record<number, string[]> = {
   7: ['stamp_yoko', 'yoko_day', 'yoko_day_north', 'g_y22', 'g_y5'],
   8: ['landmark', 'cosmo', 'brick', 'china'],
   9: ['yoko_night', 'yoko_night_north'],
-  12: ['narita'],
+  12: ['narita', 'house'],
 };
 /** What is looked at only once she is in that city. Until a close-up is in, the map itself is simply enlarged. */
 export const EXTRA: Record<number, string[]> = {
@@ -35,7 +37,8 @@ const flying = new Map<string, { job: Job; img: HTMLImageElement }>();
 const watchers = new Set<() => void>(), waiters = new Set<() => void>();
 let queue: Job[] = [], at = 0, weak = false, saver = false, started = false, stillAt = 0, timer = 0;
 
-const url = ({ name, kind }: Job) => (kind === 'full' ? full[`./art/${name}.webp`] : light[`./art/light/${name}.webp`]);
+const friend = (name: string) => friends[`./friends/${name}.webp`];
+const url = ({ name, kind }: Job) => friend(name) ?? (kind === 'full' ? full[`./art/${name}.webp`] : light[`./art/light/${name}.webp`]);
 const key = ({ name, kind }: Job) => `${kind} ${name}`;
 const moving = () => performance.now() < stillAt;
 const settled = (name: string) => drawn.has(name) || given.has(name);
@@ -145,9 +148,9 @@ export function rescue(step: number, patience = PATIENCE) {
   const id = window.setTimeout(() => {
     if (ready(step)) return;
     weak = true;
-    // What has not begun to arrive makes way.
-    for (const [k, { job, img }] of flying) if (job.kind === 'full') { flying.delete(k); img.src = ''; }
-    const rest = Object.keys(NEEDS).map(Number).filter((s) => s >= step).flatMap((s) => NEEDS[s]).filter((n) => !drawn.has(n));
+    // What has not begun to arrive makes way, but not a friend: there is no smaller copy of it.
+    for (const [k, { job, img }] of flying) if (job.kind === 'full' && !friend(job.name)) { flying.delete(k); img.src = ''; }
+    const rest = Object.keys(NEEDS).map(Number).filter((s) => s >= step).flatMap((s) => NEEDS[s]).filter((n) => !drawn.has(n) && !flying.has(key({ name: n, kind: 'full' })));
     queue = rest.map((name): Job => ({ name, kind: 'light' }));
     pump();
   }, patience);

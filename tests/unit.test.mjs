@@ -302,12 +302,15 @@ test('every picture has a small copy for a weak connection, of the same shape, a
     return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
   };
   const names = readdirSync(dir).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
-  assert.deepEqual([...Object.values(NEEDS), ...Object.values(EXTRA)].flat().sort(), names.sort(), 'a picture is fetched that is not there, or is there and never fetched');
+  // The cutouts of the friends are small as they are. The scene that shows one waits for it too.
+  const friends = ['sleigh', 'house'], file = (n) => (friends.includes(n) ? resolve('src/friends', `${n}.webp`) : join(dir, 'light', `${n}.webp`));
+  assert.ok(NEEDS[2].includes('sleigh') && NEEDS[12].includes('house'), 'a scene opens without its friend');
+  assert.deepEqual([...Object.values(NEEDS), ...Object.values(EXTRA)].flat().sort(), [...names, ...friends].sort(), 'a picture is fetched that is not there, or is there and never fetched');
   for (const n of names) {
     const [w, h] = size(join(dir, `${n}.webp`)), [a, b] = size(join(dir, 'light', `${n}.webp`));
     assert.ok(a < w && Math.abs(b - (h * a) / w) <= 2, `${n}: the small copy is out of date. Run python3 scripts/light.py`);
   }
-  const weigh = Object.values(NEEDS).flat().reduce((sum, n) => sum + readFileSync(join(dir, 'light', `${n}.webp`)).length, 0);
+  const weigh = Object.values(NEEDS).flat().reduce((sum, n) => sum + readFileSync(file(n)).length, 0);
   assert.ok(weigh < 750 * 1024, `the small pictures weigh ${Math.round(weigh / 1024)} KB`);
 });
 

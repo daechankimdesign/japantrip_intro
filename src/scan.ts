@@ -15,18 +15,29 @@ export const canScan = () => !!navigator.mediaDevices?.getUserMedia;
 export async function scan(video: HTMLVideoElement, tell: (text: string) => void, lost: () => void, off: AbortSignal) {
   const read = reader();
   read.catch(() => {});
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } } });
+  const camera = (video: MediaTrackConstraints | true) => navigator.mediaDevices.getUserMedia({ audio: false, video });
+  // A camera that cannot do what is asked for may still do as it likes. A no stays a no.
+  const stream = await camera({ facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } }).catch((e: Error) => { if (off.aborted || e.name === 'NotAllowedError') throw e; return camera(true); });
   const stop = () => { stream.getTracks().forEach((t) => t.stop()); video.srcObject = null; };
   // She may have gone back while the phone was asking.
   if (off.aborted) return stop();
   off.addEventListener('abort', stop);
   stream.getVideoTracks()[0].addEventListener('ended', () => { if (!off.aborted) lost(); });
   video.srcObject = stream;
-  await video.play();
+  // A phone may refuse the first start, in Low Power Mode for one. That says nothing about the camera: the picture decides.
+  const start = () => video.play().catch(() => {});
+  start();
+  for (let i = 0; !video.videoWidth; i++) {
+    if (off.aborted) return;
+    if (i === 50) { stop(); throw new DOMException('No picture', 'NotReadableError'); }
+    await new Promise((go) => setTimeout(go, 100));
+    if (video.paused) start();
+  }
   const look = await read, size = 480, canvas = document.createElement('canvas'), c = canvas.getContext('2d', { willReadFrequently: true })!;
   canvas.width = canvas.height = size;
   const frame = () => {
     if (off.aborted) return;
+    if (video.paused && !video.dataset.found) start();
     const { videoWidth: w, videoHeight: h } = video, side = Math.min(w, h);
     if (side) {
       c.drawImage(video, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);

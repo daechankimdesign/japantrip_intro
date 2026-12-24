@@ -7,8 +7,9 @@ import './gate.css';
 
 const SAYS = {
   other: 'That’s a different QR code. Try the one that came with the ticket.',
-  blocked: 'This page can’t use the camera. Allow it in the browser’s settings, or take a photo of the code.',
-  none: 'The camera didn’t open. Take a photo of the code instead.',
+  blocked: 'The camera is blocked for this page. Allow it in the browser’s settings, or use a photo of the code.',
+  inside: 'This app doesn’t let pages use the camera. Open the page in Safari or Chrome, or use a photo of the code.',
+  none: 'The camera didn’t open. Use a photo of the code instead.',
   unread: 'There’s no QR code in that photo. Try again, a little closer.',
   broken: 'That didn’t load. Check the connection and try again.',
 };
@@ -16,11 +17,12 @@ const SAYS = {
 /** Without the key from her QR code there is nothing to show. So she scans it here, with the camera in the page, or with a photo
     where a page may not have the camera. The code opens the trip on the spot. */
 export function Gate({ open }: { open: (trip: Trip) => void }) {
-  const [state, set] = useState<'closed' | 'asking' | 'looking' | 'reading' | 'found'>('closed'), [says, say] = useState<keyof typeof SAYS | null>(null), [photo, usePhoto] = useState(!canScan());
+  const [state, set] = useState<'closed' | 'asking' | 'looking' | 'reading' | 'found'>('closed'), [says, say] = useState<keyof typeof SAYS | null>(canScan() ? null : 'inside');
   const video = useRef<HTMLVideoElement>(null), file = useRef<HTMLInputElement>(null), off = useRef<AbortController>(), busy = useRef(false), last = useRef('');
   const live = state === 'asking' || state === 'looking' || state === 'found';
 
-  const close = () => { off.current?.abort(); set('closed'); };
+  const running = useRef(false);
+  const close = () => { running.current = false; off.current?.abort(); set('closed'); };
   /** Tries a code. The same wrong one is not tried again and again while it stays in the picture. */
   const attempt = async (text: string) => {
     if (busy.current || text === last.current) return false;
@@ -31,6 +33,7 @@ export function Gate({ open }: { open: (trip: Trip) => void }) {
     if (!trip) { say('other'); return false; }
     // Kept in the address, as if she had opened the link, so that the page can be loaded again.
     history.replaceState(null, '', `#${key}`);
+    video.current!.dataset.found = 'yes';
     video.current?.pause();
     say(null); set('found');
     navigator.vibrate?.(12);
@@ -40,17 +43,17 @@ export function Gate({ open }: { open: (trip: Trip) => void }) {
   const start = async () => {
     off.current?.abort();
     const mine = (off.current = new AbortController());
-    last.current = ''; say(null); set('asking');
+    last.current = ''; say(null); set('asking'); delete video.current!.dataset.found;
     try {
       await scan(video.current!, attempt, () => { close(); say('none'); }, mine.signal);
-      if (!mine.signal.aborted) set('looking');
+      if (!mine.signal.aborted) { running.current = true; set((now) => (now === 'asking' ? 'looking' : now)); }
     } catch (e) {
       if (mine.signal.aborted) return;
       close();
       const name = (e as Error).name;
       // The reader did not arrive: that is the connection, not the camera.
       if (name === 'TypeError') return say('broken');
-      usePhoto(true); say(name === 'NotAllowedError' ? 'blocked' : 'none');
+      say(name === 'NotAllowedError' ? 'blocked' : 'none');
     }
   };
   const taken = async (e: Event) => {
@@ -70,8 +73,8 @@ export function Gate({ open }: { open: (trip: Trip) => void }) {
     dressBars(0);
     // Her phone's own camera app may open the link in this very tab, and then only the part after # changes.
     const again = () => { const key = keyIn(location.hash); if (key) attempt(`#${key}`); };
-    // The camera is off while she is elsewhere.
-    const away = () => { if (document.hidden && off.current && !off.current.signal.aborted) close(); };
+    // The camera is off while she is elsewhere. Not while the phone asks whether the page may have it: that can hide the page too.
+    const away = () => { if (document.hidden && running.current && off.current && !off.current.signal.aborted) close(); };
     addEventListener('hashchange', again); document.addEventListener('visibilitychange', away);
     return () => { off.current?.abort(); removeEventListener('hashchange', again); document.removeEventListener('visibilitychange', away); };
   }, []);
@@ -93,10 +96,10 @@ export function Gate({ open }: { open: (trip: Trip) => void }) {
       <div class="gate-act">
         {live
           ? <button type="button" class="quiet" disabled={state === 'found'} onClick={close}>Cancel</button>
-          : <button type="button" disabled={state === 'reading'} onClick={() => (photo ? file.current!.click() : start())}>{state === 'reading' ? 'Reading…' : !photo ? 'Open camera' : says ? 'Take a photo' : 'Open camera'}</button>}
-        {!live && photo && canScan() && <button type="button" class="quiet" onClick={start}>Try the camera again</button>}
+          : canScan() && <button type="button" disabled={state === 'reading'} onClick={start}>{says && says !== 'other' ? 'Try the camera again' : 'Open camera'}</button>}
+        {!live && <button type="button" class={canScan() ? 'quiet' : ''} disabled={state === 'reading'} onClick={() => file.current!.click()}>{state === 'reading' ? 'Reading…' : 'Use a photo'}</button>}
       </div>
-      <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={taken} />
+      <input ref={file} type="file" accept="image/*" hidden onChange={taken} />
     </main>
   );
 }
