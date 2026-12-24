@@ -15,6 +15,3 @@ export const Stem = ({ line, bare, at, scale }: { line: number; bare: boolean; a
     <g class="stem-dot"><Dot /></g>
   </svg>
 );
-
-/** The dot with its point, small enough for a line of text. */
-export const Way = () => <svg aria-hidden="true" class="way" width="12" height="8.5" viewBox="-5.3 -5.3 15 10.6"><Shape of="dot-core" /></svg>;

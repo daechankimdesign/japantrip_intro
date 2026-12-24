@@ -1,7 +1,7 @@
 import { useRef } from 'preact/hooks';
 import { art, ready } from '../art';
 import type { CityKey, Fit } from '../geo';
-import { EASE, JET, PULL } from '../motion';
+import { EASE, FAINT, JET, PULL } from '../motion';
 import { isStampStep, type Ink, type Reveal, type State } from '../Reveal';
 import type { Trip } from '../trip';
 
@@ -20,15 +20,18 @@ const FOOT = { x: 180, y: 270 };
 interface Props { app: Reveal; s: State; tr: (v: string) => string; fit: Fit; trip: Trip; tug: number | null; down: number; exit: number; pace: number }
 /** The passport: looks up from below, is taken out, opens, takes a stamp, and is pulled down to reach the city. */
 export function Passport({ app, s, tr, fit, trip, tug, down, exit, pace }: Props) {
-  const { step } = s, atStamp = isStampStep(step), up = step === 3 || atStamp, city = app.city(), ink = s.ink[city], held = tug !== null;
+  const { step } = s, atStamp = isStampStep(step), up = step === 3 || atStamp, /* The next stamp already lies on it while it waits under the screen. */ city = step === 6 ? 'yokohama' : app.city(), ink = s.ink[city], held = tug !== null;
   const done = atStamp && ink === 'yes', hint = done && !s.auto, place = city === 'tokyo' ? 'Tokyo' : 'Yokohama';
+  // The round stamp reaches further down than the first. Its hint goes under it, or has a dark ground of its own where the screen ends too soon.
+  const under = fit.bookTop + 605, low = city === 'yokohama' ? Math.min(under, fit.h - 70) : fit.hintTop, over = city === 'yokohama' && low < under - 10;
   const peek = step === 2 && s.arrived && ready(3), closed = peek || step === 3, from = useRef<number | null>(null);
   const pose = (y: number, turn: number, size: number) => `translateY(${y.toFixed(1)}px) rotate(${turn}deg) scale(${size})`;
-  const book = peek ? pose(fit.h - TALL * PEEK - fit.bookTop, -6, 1) : !up ? pose(exit + (step === 2 ? 60 : 0), step === 2 ? -10 : 0, 1) : step === 3 ? pose(8, 0, 0.94) : pose(tug ?? 0, 0, 1);
+  const book = peek ? pose(fit.h - TALL * PEEK - fit.bookTop, -6, 1) : !up ? pose(exit + (step <= 2 ? 60 : 0), step <= 2 ? -10 : 0, 1) : step === 3 ? pose(8, 0, 0.94) : pose(tug ?? 0, 0, 1);
   const bookMove = held ? 'none'
     : step === 5 || step === 8 ? `transform ${(PULL * pace).toFixed(2)}s ${pace < 1 ? 'cubic-bezier(.3,.18,.72,.8)' : 'cubic-bezier(.5,0,.6,1)'}`
       : step === 6 || step === 9 ? 'transform .6s cubic-bezier(.5,0,.8,.4)' : peek ? 'transform .9s cubic-bezier(.2,1.25,.4,1)' : up ? `transform .95s ${EASE}` : 'none';
-  const seen = peek || (step >= 3 && step <= 8), struck = s.auto && landed(ink) && s.live, how = 'Tap the stamp, or drag it over.';
+  // Until the second stamp it waits just under the screen, drawn already. Then it is hidden, and gives its memory back.
+  const seen = step <= 7, leaves = step === 8 ? PULL * pace + 0.1 : 0, struck = s.auto && landed(ink) && s.live;
   const mark = MARK[city], [rx, ry] = mark.rest;
   const put = (dx: number, dy: number, turn: number, scale: number) => `translate(${(mark.x - FOOT.x + dx).toFixed(1)}px, ${(mark.y - FOOT.y + dy).toFixed(1)}px) rotate(${turn}deg) scale(${scale})`;
   const tool = ink === 'no'
@@ -40,18 +43,18 @@ export function Passport({ app, s, tr, fit, trip, tug, down, exit, pace }: Props
     <>
       <div
         class={`book${peek ? ' waiting' : ''}${struck ? ' struck' : ''}`} onPointerDown={app.tugDown} onPointerMove={app.tugMove} onPointerUp={app.tugUp} onPointerCancel={app.tugUp}
-        style={{ top: fit.bookTop, cursor: done ? 'grab' : 'default', visibility: seen ? 'visible' : 'hidden', transform: book, transition: tr(bookMove), pointerEvents: up || peek ? 'auto' : 'none' }}
+        style={{ top: fit.bookTop, cursor: done ? 'grab' : 'default', visibility: seen ? 'visible' : 'hidden', transform: book, transition: tr(held ? 'none' : `${bookMove === 'none' ? 'transform 0s' : bookMove}, visibility 0s ${seen ? 0 : leaves.toFixed(2)}s`), pointerEvents: up || peek ? 'auto' : 'none' }}
       >
         <div aria-hidden="true" class="fill still"><div class="book-back" /><div class="book-pages" /></div>
         <Visa s={s} trip={trip} city={city} current={atStamp} />
         <div aria-hidden={step !== 3} class="cover" style={{ transform: `rotateY(${step > 3 ? -180 : 0}deg)`, transition: tr('transform 1.05s cubic-bezier(.45,.05,.3,1)') }}>
           <div class="cover-inside" />
-          <img src={art('cover')} alt="Navy leather passport with a gold globe" draggable={false} />
+          <img src={art('cover')} alt="Navy leather passport with a gold globe" draggable={false} style={{ visibility: step > 3 ? 'hidden' : 'inherit', transition: tr(`visibility 0s ${step > 3 ? 1.1 : 0}s`) }} />
         </div>
         <button
           type="button" class="tool" aria-label={`Stamp ${place}`} tabIndex={atStamp && ink === 'no' ? 0 : -1}
           onPointerDown={app.toolDown} onPointerMove={app.toolMove} onPointerUp={app.toolUp} onPointerCancel={app.toolUp} onClick={app.toolTap}
-          style={{ transform: tool, opacity: ink === 'yes' ? 0 : 1, visibility: atStamp ? 'visible' : 'hidden', transition: toolMove }}
+          style={{ transform: tool, opacity: ink === 'yes' ? 0 : 1, visibility: atStamp || step === 6 ? 'visible' : 'hidden', transition: toolMove }}
         >
           <img src={art(mark.art)} alt="" draggable={false} /><span style={{ pointerEvents: atStamp && ink === 'no' ? 'auto' : 'none' }} />
         </button>
@@ -61,12 +64,11 @@ export function Passport({ app, s, tr, fit, trip, tug, down, exit, pace }: Props
       </div>
 
       <div aria-hidden={!up} class="book-head" style={{ left: step >= 6 ? 74 : 24, top: Math.max(18, 54 - fit.lift), opacity: up ? Math.max(0, 1 - down / 110) : 0, transition: tr(held ? 'none' : up ? 'opacity .5s .3s' : 'opacity .15s') }}>
-        <h2>{step <= 3 ? 'Passport, please!' : city === 'yokohama' ? 'Hello, Yokohama' : 'First stop, Tokyo'}</h2>
-        <p aria-live="polite">{step <= 3 ? 'Two stamps are waiting inside.' : s.waiting ? 'One moment' : !done ? how : city === 'yokohama' ? 'Half an hour by train, sea air included.' : 'Stamped! Tokyo awaits.'}</p>
+        <h2>{step <= 3 ? 'Passport, please!' : city === 'yokohama' ? 'Hello, Yokohama' : 'First stop: Tokyo'}</h2>
       </div>
-      <button type="button" class="tug" onClick={app.next} aria-label={`Put the passport down and go to ${place}`} style={{ top: fit.hintTop, opacity: hint ? Math.max(0, 1 - down / 50) : 0, visibility: hint ? 'visible' : 'hidden', transition: tr(held ? 'none' : atStamp ? 'opacity .5s .3s' : 'none') }}>
+      <p class={`tug still${over ? ' over' : ''}`} aria-live="polite" style={{ top: low, opacity: atStamp && (s.waiting || (ink === 'no' && !s.tool)) ? 1 : 0, transition: tr(atStamp && ink === 'no' ? 'opacity .4s .5s' : 'opacity .15s') }}>{atStamp && (s.waiting ? <span>One moment</span> : !done && <span>Tap the stamp, or drag it onto the page</span>)}</p>
+      <button type="button" class="tug" onClick={app.next} aria-label={`Put the passport down and go to ${place}`} style={{ top: fit.hintTop, opacity: hint && !s.waiting ? Math.max(0, 1 - down / 50) : 0, visibility: hint && !s.waiting ? 'visible' : 'hidden', transition: tr(held ? 'none' : atStamp ? 'opacity .5s .3s' : 'none') }}>
         <span>Pull the passport down</span>
-        <svg aria-hidden="true" class="nudge" width="24" height="14" viewBox="0 0 24 14"><path d="M4 3.5 L12 10.5 L20 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
     </>
   );
@@ -98,18 +100,20 @@ function Visa({ s, trip, city, current }: { s: State; trip: Trip; city: CityKey;
             </filter>
             <path id={id('jet')} d={JET} /><path id={id('top')} d="M-88 0 A88 88 0 0 1 88 0" /><path id={id('low')} d="M-96 0 A96 96 0 0 0 96 0" />
           </defs>
-            <g {...STAMP} filter={`url(#${id('worn2')})`} opacity=".62" transform="translate(262 116) rotate(11)" fill="#5A4A9C">
+          <g {...STAMP} filter={`url(#${id('worn2')})`} opacity=".62" transform="translate(262 116) rotate(11)" fill="#5A4A9C">
               <path d="M-66 -34 H66 L78 0 L66 34 H-66 L-78 0 Z" fill="none" stroke="#5A4A9C" stroke-width="2" />
               <text y="-13" font-size="14" letter-spacing="1.5">DEPARTED</text><text y="8" font-size="21" letter-spacing="1.5">INCHEON</text><text y="25" font-size="13" letter-spacing="1">{trip.stamps.incheon}</text>
             </g>
-          <g style={{ opacity: has('tokyo') ? 1 : 0 }}>
+        </svg>
+        {/* Each mark on a layer of its own, drawn before it is needed: the rough edges take a phone a while, and the blow cannot wait. */}
+        <svg aria-hidden="true" width="346" height="492" viewBox="0 0 346 492" class="origin mark" style={{ opacity: has('tokyo') ? 1 : FAINT }}>
               <g {...STAMP} filter={`url(#${id('worn')})`} transform={place('tokyo')} fill="#D3321F">
                 <rect x="-140" y="-84" width="280" height="168" rx="27" fill="none" stroke="#D3321F" stroke-width="4.5" /><rect x="-131" y="-75" width="262" height="150" rx="20" fill="none" stroke="#D3321F" stroke-width="1.8" />
                 <text y="-22" font-size="52" letter-spacing="2">TOKYO</text><text y="18" font-size="33" letter-spacing="3">JAPAN</text><text y="55" font-size="25" letter-spacing="1">ARRIVAL: {trip.stamps.tokyo}</text>
                 <use href={`#${id('jet')}`} transform="translate(-94 4) rotate(-38) scale(1.15)" /><use href={`#${id('jet')}`} transform="translate(94 4) rotate(-142) scale(1.15 -1.15)" />
               </g>
-          </g>
-          <g style={{ opacity: has('yokohama') ? 1 : 0, mixBlendMode: 'multiply' }}>
+        </svg>
+        <svg aria-hidden="true" width="346" height="492" viewBox="0 0 346 492" class="origin mark" style={{ opacity: has('yokohama') ? 1 : FAINT }}>
               <g {...STAMP} filter={`url(#${id('worn')})`} transform={place('yokohama')} fill="#1F4F86">
                 <circle r="112" fill="none" stroke="#1F4F86" stroke-width="4.5" /><circle r="104" fill="none" stroke="#1F4F86" stroke-width="1.5" /><circle r="74" fill="none" stroke="#1F4F86" stroke-width="1.5" />
                 <text font-size="27" letter-spacing="5"><textPath href={`#${id('top')}`} startOffset="50%" text-anchor="middle">YOKOHAMA</textPath></text>
@@ -118,7 +122,6 @@ function Visa({ s, trip, city, current }: { s: State; trip: Trip; city: CityKey;
                 <path d="M-52 34 V-34 H-47 V-42 H-29 V-34 H-24 V34 Z" /><path d="M-44 -26 V28 M-38 -26 V28 M-32 -26 V28" stroke="#F5F2E3" stroke-width="2" />
                 <path d="M-62 40 q7.75 -7 15.5 0 t15.5 0 t15.5 0 t15.5 0 t15.5 0 t15.5 0 t15.5 0 t15.5 0" fill="none" stroke="#1F4F86" stroke-width="2.2" /><path d="M-46 50 q7.75 -7 15.5 0 t15.5 0 t15.5 0 t15.5 0 t15.5 0 t15.5 0" fill="none" stroke="#1F4F86" stroke-width="2.2" />
               </g>
-          </g>
         </svg>
         <div class="stamp-here" style={{ left: m.x - w / 2, top: m.y - h / 2, width: w, height: h, borderRadius: m.round, paddingTop: h * (city === 'tokyo' ? 0.13 : 0.3), transform: `rotate(${m.turn}deg)`, background: `rgba(190,60,40,${s.tool?.over ? 0.1 : 0})`, opacity: current && !has(city) ? 1 : 0 }}>Stamp here</div>
         {/* The blow: ink and dust thrown out from under the wood */}

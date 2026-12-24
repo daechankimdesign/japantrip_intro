@@ -107,12 +107,14 @@ class Pan {
   }
 }
 
-/** `free`: she may drag. Otherwise the map goes back to the middle with `back`, the camera's own transition. */
-export function usePan(free: boolean, room: Room, scale: number, back: string, moved: Set<() => void>) {
+/** `free`: she may drag. Otherwise the map goes back to the middle with `back`, the camera's own transition.
+ *  So it does when `set` changes: other pins have a middle of their own, and an earlier drag must not push them off it. */
+export function usePan(free: boolean, set: string, room: Room, scale: number, back: string, moved: Set<() => void>) {
   const own = useRef<Pan>(), it = (own.current ??= new Pan());
   it.room = room; it.scale = scale; it.moved = moved;
   // Before the next frame is drawn, so that map and camera never part, not even for one frame.
-  useLayoutEffect(() => { if (!free) it.home(back); }, [free]);
+  const shown = useRef(set);
+  useLayoutEffect(() => { if (!free || shown.current !== set) it.home(back); shown.current = set; }, [free, set]);
   useLayoutEffect(() => { if (free) it.glide(back); }, [...room.min, ...room.max]);
   useEffect(() => () => it.stop(), []);
   return {

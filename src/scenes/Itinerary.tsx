@@ -23,7 +23,7 @@ function Picture({ name, cities, on }: { name: string; cities: City[]; on: boole
 
 /** The days one under another. A line comes down their left side and lights each stop it reaches, and the page scrolls
     along with it to the end. The moment she touches the page it is hers to scroll, and the line follows her. */
-export function Itinerary({ here, fit, trip, cities }: { here: boolean; fit: Fit; trip: Trip; cities: City[] }) {
+export function Itinerary({ here, soon, fit, trip, cities }: { here: boolean; /** Its photos may come in already. */ soon: boolean; fit: Fit; trip: Trip; cities: City[] }) {
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), fill = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!here) return;
@@ -70,8 +70,8 @@ export function Itinerary({ here, fit, trip, cities }: { here: boolean; fit: Fit
   const top = 62 - fit.lift;
   return (
     <div class="trip">
-      <div class="trip-head" style={{ top }}><h2>{trip.itinerary.length === 4 ? 'Four days in Japan' : 'Days in Japan'}</h2><p>A loose plan, with room to wander.</p></div>
-      <div class="trip-scroll" ref={box} tabIndex={here ? 0 : -1} role="region" aria-label="Suggested itinerary" style={{ top: top + 78 }}>
+      <div class="trip-head" style={{ top }}><h2>{trip.itinerary.length === 4 ? 'Four days in Japan' : 'Days in Japan'}</h2></div>
+      <div class="trip-scroll" ref={box} tabIndex={here ? 0 : -1} role="region" aria-label="Suggested itinerary" style={{ top: top + 52 }}>
         <div class="trip-list" ref={list}>
           <i aria-hidden="true" class="trip-line"><i ref={fill} /></i>
           {trip.itinerary.map((d) => (
@@ -80,7 +80,7 @@ export function Itinerary({ here, fit, trip, cities }: { here: boolean; fit: Fit
               <ol>{d.stops.map((q) => (
                 <li key={q.what} data-dot>
                   <div>{q.when && <small>{q.when}</small>}<b>{q.what}</b>{q.note && <span>{q.note}</span>}</div>
-                  <Picture name={q.what} cities={cities} on={here} />
+                  <Picture name={q.what} cities={cities} on={here || soon} />
                 </li>
               ))}</ol>
             </section>

@@ -17,7 +17,7 @@ loadTrip(location.hash).then((trip) => {
     trip ? <Reveal trip={trip} preview={preview} /> : (
       <main class="locked">
         <h1>This ticket is still sealed</h1>
-        <p>Scan its QR&nbsp;code to open it up.</p>
+        <p>Scan the QR&nbsp;code to open it.</p>
       </main>
     ),
     root,

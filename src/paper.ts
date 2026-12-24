@@ -113,7 +113,7 @@ export class Sheet {
   free = false;
   gone = false;
   held = false;
-  private up = true; // the rip starts at the bottom edge and runs up
+  private up = false; // the rip starts at the top edge and runs down, unless she pulls the other way
   private want = 0; private from = 0; private need = 56;
   opened = 0;
   private seed = 1 + Math.floor(Math.random() * 900);
@@ -126,19 +126,19 @@ export class Sheet {
   grab(gx: number, gy: number, room: number) {
     if (this.auto) return;
     Object.assign(this, { gx, gy, dx: 0, dy: 0, held: true, from: this.rip, need: gx > PERF - 24 ? clamp(room - 14, 22, 46) : 46 });
-    if (!this.opened) this.up = gx < PERF - 24 || gy > H * 0.42;
   }
   move(dx: number, dy: number) {
     if (this.auto) return;
     this.dx = dx; this.dy = dy;
-    // From the left, the finger first slides along the ticket. The paper gives once it gets to the perforation.
-    const start = Math.max(0, PERF - 24 - this.gx), pull = start ? dx - start : Math.max(dx, dx * 0.5 + Math.abs(dy) * 0.7);
-    this.reach = start ? clamp(dx / start, 0, 1) : 1;
+    if (!this.opened) this.up = dy < -10 && -dy > Math.abs(dx);
+    // Down along the perforation, or the tip pulled off to the side. From further left the finger first has to get there.
+    const start = Math.max(0, PERF - 24 - this.gx), along = Math.abs(dy), pull = start ? Math.max(dx - start, along - 8) : Math.max(dx, dx * 0.5 + along);
+    this.reach = start ? clamp(Math.max(dx / start, along / 40), 0, 1) : 1;
     if (!this.free) this.want = clamp(this.from + (pull - 5) / this.need, this.from, 1);
   }
   drop() { if (this.auto) return; this.held = false; this.dx = this.dy = this.reach = 0; if (this.free) this.fly(); else this.want = this.rip; }
   /** Without a finger, for keyboards and switches. */
-  tearAlone() { this.auto = true; this.gx = 330; this.gy = 110; }
+  tearAlone() { this.auto = true; this.gx = 330; this.gy = 40; }
   private fly() { this.gone = true; this.vx = Math.max(this.vx, 260); }
   /** For looking at one moment while developing. */
   pose(rip: number) { this.posing = true; this.grab(330, 120, 60); this.move(rip * this.need + 5, 14); for (let i = 0; i < 80; i++) this.step(1 / 60, false); }
@@ -219,6 +219,7 @@ export class Painter {
   private gl: WebGLRenderingContext | null;
   private flat: CanvasRenderingContext2D | null = null;
   private art!: HTMLCanvasElement;
+  private prog: WebGLProgram | null = null;
   private u: Record<string, WebGLUniformLocation | null> = {};
   private index = new Map<string, { buffer: WebGLBuffer; count: number }>();
   constructor(private canvas: HTMLCanvasElement, private scale: number) {
@@ -231,7 +232,15 @@ export class Painter {
       const sh = gl.createShader(type)!;
       gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh);
     }
-    gl.linkProgram(prog); gl.useProgram(prog);
+    gl.linkProgram(prog);
+    this.prog = prog;
+  }
+  /** The phone needs a moment to build the two programs. Asking for them too early makes the page wait. */
+  link() {
+    const { gl, prog } = this, full = { w: W + ROOM.left + ROOM.right, h: H + ROOM.y * 2 };
+    if (!gl || !prog) return;
+    this.prog = null;
+    gl.useProgram(prog);
     for (const n of ['v', 'r', 'm']) this.u[n] = gl.getUniformLocation(prog, n);
     gl.uniform4f(this.u.v, ROOM.left, ROOM.y, full.w, full.h);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -242,6 +251,7 @@ export class Painter {
     this.art = art;
     const { gl } = this;
     if (!gl) return;
+    this.link();
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);

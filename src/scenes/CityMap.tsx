@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { art, decode } from '../art';
 import { EARLY, FAR, HAZE, journey, NEAR, veil, type At } from '../far';
-import { ART, camera, CARD, DRIFT, frame, LIST, mapAt, MARK, nameShift, OVER_JAPAN, overview, perch, REST, rest, rise, satAt, zoomOf, type Cam, type City, type Fit, type Pin, type Stop } from '../geo';
-import { DIVE, EASE, FALLING, isCalm, NIGHTFALL, PANNING, PULL } from '../motion';
+import { ART, camera, CARD, drift, frame, labels, LIST, mapAt, MARK, nameShift, OVER_JAPAN, overview, perch, REST, rest, rise, satAt, sight, stay, tie, zoomOf, type Cam, type City, type Fit, type Pin, type Stop } from '../geo';
+import { DIVE, EASE, FAINT, FALLING, isCalm, NIGHTFALL, PANNING, PULL } from '../motion';
 import { usePan } from '../pan';
 import { NIGHT } from '../night';
 import type { Reveal, State } from '../Reveal';
 import { CityCard } from './CityCard';
-import { Stem, Way } from './Connector';
+import { Dot, Stem } from './Connector';
 import { MiniTiles, Reel } from './Places';
 
 interface Props { app: Reveal; s: State; tr: (v: string) => string; fit: Fit; city: City; days: string[]; index: number }
@@ -24,16 +24,20 @@ const DOT = 8;
 
 /** One city: the satellite squares that lead down to it, its map by day and night, and the camera over it. */
 export function CityMap(p: Props) {
-  // On the page one step before it is needed, high above the ground, so that there is something to fall from.
-  return p.s.step < diveStep(p.index) - 1 || (!p.index && p.s.step > 8) ? null : <Ground {...p} />;
+  // On the page before it is needed, high above the ground, so that there is something to fall from. Tokyo is laid out
+  // while the ticket waits to be torn, not when the crossing starts.
+  const early = !p.index && p.s.step === 1 && p.s.look === 3;
+  return (p.s.step < diveStep(p.index) - 1 && !early) || (!p.index && p.s.step > 8) ? null : <Ground {...p} />;
 }
 
 function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
   const { step } = s, day = 5 + index * 3, start = diveStep(index), here = step === day || step === day + 1, night = step > day;
-  const seen = step >= start && step <= (index ? 10 : 7), high = step < start, dive = s.dive && step >= start && step <= day;
+  const seen = step >= start && step <= (index ? 10 : 7), high = step < start,
+    // The next scene lies over all of it now. A hidden picture gives its memory back.
+    covered = step === (index ? 10 : 7), dive = s.dive && step >= start && step <= day;
   const view = night ? 'food' : s.tab, spots: (Pin | Stop)[] = c[view], on = here && s.pick ? spots[s.pick - 1] : null;
   const mark = view === 'landmarks' ? (on as Pin | null) : null, stop = view === 'landmarks' ? null : (on as Stop | null);
-  const marks = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null), out = useRef<HTMLDivElement>(null), haze = useRef<HTMLDivElement>(null), trip = useTrip(!!stop?.far, { marks, ground, out, haze });
+  const leads = useRef<SVGSVGElement>(null), marks = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null), out = useRef<HTMLDivElement>(null), haze = useRef<HTMLDivElement>(null), trip = useTrip(!!stop?.far, { marks, ground, out, haze });
   // "About 35 min by express from Shibuya"
   const ride = stop?.far && trip.far && trip.live ? /(\d+) min by .*?from ([^.,]+)/.exec(stop.station ?? '') : null;
   // Half way between two places the camera steps back a little, unless one of them is the far one.
@@ -78,7 +82,7 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
   const move = trip.live ? 'none' : aim.current.along ? `transform .45s ${EASE}` : from ? 'transform .6s .1s cubic-bezier(.3,0,.3,1)' : mark ? 'transform 1.35s cubic-bezier(.66,0,.2,1)' : `transform .95s .1s ${EASE}`;
   // What the camera has already moved up is no longer there to drag.
   const risen = on ? 0 : cam.y - cy, moved = useRef(new Set<() => void>()).current;
-  const pan = usePan(here && !on && !trip.live, { min: [cam.min[0], cam.min[1] + risen], max: [cam.max[0], cam.max[1] + risen] }, fit.k * fit.m, tr(move), moved);
+  const pan = usePan(here && !on && !trip.live, view, { min: [cam.min[0], cam.min[1] + risen], max: [cam.max[0], cam.max[1] + risen] }, fit.k * fit.m, tr(move), moved);
   const perches = useMemo(() => perch(fit, cams.landmarks, c.landmarks), [cams]);
   trip.fly({ x: cx, y: cy, z }, base);
   // What waits at a place comes up as the camera arrives.
@@ -86,42 +90,67 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
   if (arrival.current.opened !== opened) arrival.current = { opened, late: trip.live ? Math.max(0, trip.time - EARLY) : 0 };
   const { late } = arrival.current;
   useEffect(() => { if (here && view === 'places' && c.places.some((q) => q.far)) decode('snoopy_map'); }, [here, view]);
-  useWaiting(marks, perches, cams.landmarks, c.landmarks, here && view === 'landmarks', `${shot} ${card.room} ${trip.live}`, moved);
+  // Once nothing moves on the scene before, the map is drawn, too faint to see. So the fall can begin at once.
+  const [primed, prime] = useState(false), last = step === start - 1 && (index > 0 || s.arrived);
+  useEffect(() => {
+    if (!last) return prime(false);
+    const t = window.setTimeout(() => prime(true), index ? 2300 : 1300);
+    return () => clearTimeout(t);
+  }, [last]);
+  // And so is the night, while she looks at the places, but not while she moves the map or the list.
+  const [dusk, setDusk] = useState(false), eve = here && !night && view === 'places';
+  useEffect(() => {
+    if (!eve) return setDusk(false);
+    if (dusk) return;
+    let t = 0;
+    const wait = () => { clearTimeout(t); t = window.setTimeout(() => setDusk(true), 1500); }, off = new AbortController(), how = { signal: off.signal, capture: true, passive: true };
+    for (const what of ['pointerdown', 'pointermove', 'touchmove', 'scroll'] as const) addEventListener(what, wait, how);
+    moved.add(wait);
+    wait();
+    return () => { clearTimeout(t); off.abort(); moved.delete(wait); };
+  }, [eve, dusk]);
+  // The tiles are laid out ahead of time, unseen, once she looks at the city and nothing moves.
+  const [laid, lay] = useState(0);
+  useEffect(() => { if (!here || laid > 1) return; const t = window.setTimeout(() => lay(laid + 1), laid ? 250 : 1900); return () => clearTimeout(t); }, [here, laid]);
+  const waiting = here && view === 'landmarks' && !on;
+  useWaiting(marks, leads, perches, cams.landmarks, c.landmarks, fit, card.room - LIST, waiting, `${shot} ${card.room} ${trip.live}`, moved);
 
   // Two moves on top of each other, both from orbit to street: the ground itself, and the camera over it.
   const falling = dive ? FALLING : 'transform 0s', over = high ? (index ? camera(0, 0, 1) : OVER_JAPAN) : camera(base.x, base.y, REST);
   // Over Japan the view pans slowly after the landing. The fall starts from wherever that has got to.
-  const drift = !index && step === 2 && s.arrived, panning = drift ? PANNING : dive ? FALLING.replace('transform', 'translate') : 'translate 0s';
+  const panned = !index && step === 2 && s.arrived, panning = panned ? PANNING : dive ? FALLING.replace('transform', 'translate') : 'translate 0s';
   // Once down, the map lies still. (Easing from the end of the fall to "none" would unwind the whole fall in a swirl.)
   const fall = high || dive ? mapAt(c.fall, high ? 0 : 1) : 'none';
   const uiOn = here || step === 10, wait = s.shown ? PULL * s.pace * 0.6 : 0;
   const hue = NIGHT[c.key], turn = s.turning ? `${NIGHTFALL}s ease-in-out` : '.8s', ink = `color ${turn}, background ${turn}, box-shadow ${turn}`, glass = night ? hue.glass : 'rgba(255,255,255,.78)';
   const hair = night ? hue.hair : 'rgba(255,255,255,.9)', label = night ? hue.text : '#1C1C1E';
   const nightFade = { opacity: night ? 1 : 0, transition: tr(`opacity ${NIGHTFALL}s ease-in-out`) };
+  // Only during the fade both maps are there. Afterwards the one that does not show is hidden, and gives its memory back.
+  const only = (on: boolean) => ({ visibility: on ? 'inherit' : 'hidden', fade: `visibility 0s ${on ? 0 : NIGHTFALL}s` } as const), byDay = only(!night), byNight = only(night);
 
   // More map to the north. It lies a little over the top of the map, where the two are the same, so no gap can show.
-  const strip = (name: string) => c.north > 0 && <img src={art(`${name}_north`)} alt="" draggable={false} class="origin" style={{ top: -c.north, width: ART.w, height: c.north + 36 }} />;
+  const strip = (name: string, style = {}) => c.north > 0 && <img src={art(`${name}_north`)} alt="" draggable={false} class="origin" style={{ top: -c.north, width: ART.w, height: c.north + 36, ...style }} />;
 
   return (
-    <section aria-hidden={!here} inert={!here} aria-label={c.title} class="fill" style={{ '--glow': hue.glow, '--late': `${late.toFixed(2)}s`, overflow: 'hidden', opacity: seen ? 1 : 0, visibility: seen ? 'visible' : 'hidden', transition: tr(index && step < 8 ? `opacity .6s, visibility 0s ${seen ? 0 : 0.6}s` : 'none') }}>
+    <section aria-hidden={!here} inert={!here} aria-label={c.title} class="fill" style={{ '--glow': hue.glow, '--late': `${late.toFixed(2)}s`, overflow: 'hidden', opacity: seen || primed ? 1 : 0, visibility: (seen && !covered) || primed ? 'visible' : 'hidden', transition: tr(index && step < 8 ? `opacity .6s, visibility 0s ${seen ? 0 : 0.6}s` : covered ? 'visibility 0s .8s' : 'none') }}>
       <div class="origin" style={{ width: ART.w, height: ART.h, transform: `translate(${fit.x.toFixed(2)}px, ${fit.y.toFixed(2)}px) scale(${fit.m.toFixed(5)})` }}>
         <div class="origin art pan" {...pan}>
-          <div class="origin art" style={{ transform: over, translate: drift ? DRIFT : '0px 0px', transition: tr(`${falling}, ${panning}`) }}>
+          <div class="origin art" style={{ transform: over, translate: panned ? drift(fit) : '0px 0px', transition: tr(`${falling}, ${panning}`) }}>
             {(high || dive) && (
-              <div aria-hidden="true" class="fill still" style={{ opacity: index || !high ? 1 : 0, transition: tr('opacity .3s') }}>
+              <div aria-hidden="true" class="fill still" style={{ opacity: primed ? FAINT : index || !high ? 1 : 0, visibility: high ? 'inherit' : 'hidden', transition: tr(`opacity .3s, visibility 0s ${dive ? DIVE.fall - 0.03 : 0}s`) }}>
                 {c.fall.sats.map((g) => (
-                  <img key={g.img} src={art(g.img)} alt="" draggable={false} style={{ position: 'absolute', left: -g.box / 2, top: -g.box / 2, width: g.box, height: g.box, maxWidth: 'none', transform: satAt(c.fall, high ? 0 : 1, g), transition: tr(falling) }} />
+                  <img key={g.img} src={art(g.img)} alt="" draggable={false} style={{ position: 'absolute', left: -g.box / 2, top: -g.box / 2, width: g.box, height: g.box, maxWidth: 'none', visibility: primed && (!index || g.half > 50) ? 'hidden' : 'inherit', transform: satAt(c.fall, high ? 0 : 1, g), transition: tr(falling) }} />
                 ))}
                 <img src={art(c.day)} alt="" draggable={false} class="origin art soft" style={{ transform: fall, opacity: high ? 0 : 1, transition: tr(`${falling}, opacity ${DIVE.softFor}s ${DIVE.soft}s ease-in-out`) }} />
               </div>
             )}
 
             {/* The whole map. It shows only once it is large enough to fill the screen. */}
-            <div class="origin art" style={{ transform: fall, opacity: high ? 0 : 1, transition: tr(`${falling}, opacity ${dive ? `${(DIVE.fall - DIVE.crisp).toFixed(2)}s ${DIVE.crisp}s ease-in-out` : '0s'}`) }}>
+            <div class="origin art" style={{ transform: fall, opacity: high ? (primed ? FAINT : 0) : 1, transition: tr(`${falling}, opacity ${dive ? `${(DIVE.fall - DIVE.crisp).toFixed(2)}s ${DIVE.crisp}s ease-in-out` : '0s'}`) }}>
               <div ref={ground} class="origin art" style={{ transform: camera((cx - base.x) / REST, (cy - base.y) / REST, z / REST), transition: tr(move) }}>
-                <img src={art(c.day)} alt={c.alt} draggable={false} class="origin art sharp" />
-                {strip(c.day)}
-                {step >= day && <div class="origin art still sharp" style={nightFade}><img src={art(c.night)} alt="" draggable={false} class="origin art" />{strip(c.night)}</div>}
+                <img src={art(c.day)} alt={c.alt} draggable={false} class="origin art sharp" style={{ visibility: byDay.visibility, transition: tr(byDay.fade) }} />
+                {strip(c.day, { visibility: byDay.visibility, transition: tr(byDay.fade) })}
+                {step >= day && <div class="origin art still sharp" style={{ opacity: night ? 1 : dusk ? FAINT : 0, visibility: dusk ? 'inherit' : byNight.visibility, transition: tr(dusk && !night ? 'none' : `opacity ${NIGHTFALL}s ease-in-out, ${byNight.fade}`) }}><img src={art(c.night)} alt="" draggable={false} class="origin art" />{strip(c.night)}</div>}
                 {step === day && c.places.some((q) => q.far) && (
                   <div ref={out} aria-hidden="true" class="origin still" style={{ left: FAR.at[0], top: FAR.at[1], transform: `scale(${FAR.scale})`, visibility: trip.far || trip.live ? 'visible' : 'hidden', opacity: trip.far ? 1 : 0 }}>
                     <img src={art('snoopy_map')} alt="" draggable={false} class="origin sharp" style={{ left: FAR.map.x, top: FAR.map.y, width: FAR.map.w, height: FAR.map.h, maxWidth: 'none' }} />
@@ -130,7 +159,7 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
                 {stop && spot && <Stem key={`${stop.id} ${trip.far}`} at={spot} line={SHOT.line + 14} bare={fits < 0.4} scale={1 / z} />}
                 {on && <button type="button" class="fill zoom-out" style={trip.far ? { inset: 'auto', left: FAR.at[0] - 60, top: FAR.at[1] - 120, width: 120, height: 240 } : { top: -c.north, height: ART.h + c.north }} onClick={app.zoomOut} aria-label="Zoom back out" />}
                 {step >= day && step <= day + 1 && (['places', 'food'] as const).map((v) => (
-                  <MiniTiles key={v} dark={v === 'food' ? hue.tile : undefined} stops={c[v]} shown={here && view === v && !on && !trip.busy} mounted={v === 'food' ? night : !night && s.tab === 'places'} wait={v === 'food' ? 0.5 : 0.4} fit={fit} cam={cams[v]} taller={card.room - LIST} moved={moved} tr={tr} pick={(k) => app.fly(k + 1)} />
+                  <MiniTiles key={v} dark={v === 'food' ? hue.tile : undefined} stops={c[v]} shown={here && view === v && !on && !trip.busy} current={here && view === v} mounted={laid > (v === 'food' ? 1 : 0) || (v === 'food' ? night : !night && s.tab === 'places')} wait={v === 'food' ? 0.5 : 0.4} fit={fit} cam={cams[v]} taller={card.room - LIST} moved={moved} tr={tr} pick={(k) => app.fly(k + 1)} />
                 ))}
               </div>
             </div>
@@ -146,6 +175,12 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
           })}
           {/* The landmarks stand over everything, so the close-up opens up behind them. They go only when it is all there. */}
           <div ref={marks} class="origin art still" style={{ transform: camera(cx, cy, z), transition: tr(move) }}>
+            {step >= day - 1 && (
+              <svg ref={leads} aria-hidden="true" class="leads still" width="390" height="844" viewBox="0 0 390 844" style={{ opacity: waiting ? 1 : 0, transition: tr(waiting ? `opacity .4s ${(s.touched ? 0.6 : wait + 0.75).toFixed(2)}s` : 'opacity .15s') }}>
+                {['lead-ring', 'lead-core'].map((of) => <g key={of}>{c.landmarks.map((q) => <path key={q.id} class={`${of} off`} />)}</g>)}
+                <g>{c.landmarks.map((q) => <g key={q.id} class="off"><Dot /></g>)}</g>
+              </svg>
+            )}
             {step >= day - 1 && c.landmarks.map((q, k) => (
               <Tile key={q.id} q={q} shown={view === 'landmarks' && step >= day} close={!!mark && !from} pressed={mark === q} z={z} move={move} order={k} wait={0.2 + wait} touched={s.touched} tag={nameShift(fit, cams.landmarks, q)} tr={tr} pick={() => app.fly(on === q ? null : k + 1)} />
             ))}
@@ -162,7 +197,7 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
         </div>
       )}
 
-      <div class="fill still" style={{ opacity: uiOn ? 1 : 0, transition: tr(here ? `opacity .45s ${wait.toFixed(2)}s` : 'opacity .2s') }}>
+      <div class="fill still" style={{ opacity: uiOn ? 1 : step === day - 1 ? FAINT : 0, transition: tr(here ? `opacity .45s ${wait.toFixed(2)}s` : 'opacity .2s') }}>
         {dot && stop && (
           <div class="shot" key={`${stop.id} ${trip.far}`} style={{ width: SHOT.w, height: SHOT.h + SHOT.line, opacity: fits < 0.4 ? 0 : 1, visibility: fits < 0.4 ? 'hidden' : 'visible', transform: `translate(${(dot[0] - SHOT.w / 2).toFixed(1)}px, ${(dot[1] - SHOT.h - SHOT.line).toFixed(1)}px) scale(${Math.max(0.2, fits).toFixed(4)})`, transition: tr(`transform .45s ${EASE}, opacity .25s, visibility .25s`) }}>
             <div class="arriving" style={{ animationDelay: `${(0.6 + late).toFixed(2)}s` }}>
@@ -175,7 +210,6 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
         <div class="veil veil-night" style={{ '--night': hue.veil, top: -fit.lift, ...nightFade }} />
         <div class="city-head" style={{ top: 62 - fit.lift, color: label, transition: tr(ink) }}>
           <h2>{c.title}</h2>
-          <p>{{ landmarks: 'Sights to see', places: 'Places to explore', food: 'Good things to eat' }[view]}</p>
         </div>
         <div role="img" aria-label={`Compass. North is turned ${Math.abs(c.turn)} degrees to the ${c.turn < 0 ? 'left' : 'right'}.`} class="compass" style={{ top: 66 - fit.lift, background: glass, boxShadow: `0 1px 6px rgba(20,24,44,.14), inset 0 0 0 .5px ${hair}`, transition: tr(ink) }}>
           <svg aria-hidden="true" width="38" height="38" viewBox="0 0 38 38" style={{ transform: `rotate(${c.turn}deg)` }}><path d="M19 5.5 L22.3 12.5 H15.7 Z" fill="#E5432F" /><text x="19" y="26" text-anchor="middle" font-size="15" font-weight="600" fill={label}>N</text></svg>
@@ -234,30 +268,51 @@ function useTrip(wants: boolean, at: Layers) {
   return Object.assign(me, { fly });
 }
 
-/** Keeps the landmarks that lie behind the title waiting under it, with an arrow in their name that points to where they are.
-    As the map comes down each one stands still until its place reaches it, and from there they move together. */
-function useWaiting(layer: { current: HTMLDivElement | null }, perches: [number, number][], cam: Cam, pins: Pin[], live: boolean, shot: string, moved: Set<() => void>) {
-  const place = useRef(() => {}), run = useRef({ until: 0, frame: 0 });
+/** Keeps the landmarks on the screen, like the photos: one whose place is behind the title, or past an edge, waits there, with a
+    line to its place, or to an arrow towards it. Once its place is back it stands on it again, and they move together. */
+function useWaiting(layer: { current: HTMLDivElement | null }, leads: { current: SVGSVGElement | null }, perches: [number, number][], cam: Cam, pins: Pin[], fit: Fit, taller: number, live: boolean, shot: string, moved: Set<() => void>) {
+  const place = useRef(() => {}), run = useRef({ until: 0, frame: 0, last: 0, busy: false, off: [] as [number, number][], at: [] as [number, number][] }), names = useMemo(() => labels(fit, cam, pins), [cam, pins]);
   place.current = () => {
-    const el = layer.current, still = el?.closest('.pan')?.parentElement;
+    const me = run.current, el = layer.current, still = el?.closest('.pan')?.parentElement;
     if (!el || !still) return;
-    const a = el.getBoundingClientRect(), b = still.getBoundingClientRect(), k = b.width / ART.w, z = a.width / b.width, y = (a.top - b.top) / k;
-    pins.forEach((q, i) => {
-      const tile = el.children[i] as HTMLElement | undefined, [dx, dy] = perches[i];
-      if (!tile) return;
-      const left = dy > 0 ? Math.min(1, Math.max(0, (cam.y + q.at[1] * cam.z + dy - (y + q.at[1] * z)) / dy)) : 0;
-      tile.style.translate = left ? `${((dx * left) / z).toFixed(2)}px ${((dy * left) / z).toFixed(2)}px` : '';
-      tile.classList.toggle('held', dy * left > 48);
-      tile.style.setProperty('--way', `${((Math.atan2(-dy, -dx) * 180) / Math.PI).toFixed(0)}deg`);
+    const a = el.getBoundingClientRect(), b = still.getBoundingClientRect(), k = b.width / ART.w, z = a.width / b.width, x = (a.left - b.left) / k, y = (a.top - b.top) / k;
+    const [l, t, r, low] = sight(fit), box: [number, number, number, number] = [l, t, r, Math.max(low - taller / fit.m, Math.min(low, t + 2 * (MARK.up + MARK.down) + 30))];
+    const real = pins.map((q): [number, number] => [x + q.at[0] * z, y + q.at[1] * z]);
+    const want = real.map(([p, v], i): [number, number] => {
+      const [dx, dy] = perches[i], left = dy > 0 ? Math.min(1, Math.max(0, (cam.y + pins[i].at[1] * cam.z + dy - v) / dy)) : 0;
+      return [p + dx * left, v + dy * left];
     });
+    // Only on the whole map. When she opens one, each goes back to its own place on the way.
+    const at = live ? stay(want, real, names, box, me.at) : want, now = performance.now(), step = isCalm() ? 1 : 1 - Math.exp(-8 * Math.min(0.05, (now - me.last) / 1000));
+    me.last = now; me.busy = false; me.at = live ? at : [];
+    pins.forEach((_, i) => {
+      const tile = el.querySelectorAll<HTMLElement>(':scope > .tile')[i];
+      if (!tile) return;
+      // On its place it moves with the map. How far it stands off changes softly.
+      const own: [number, number] = [at[i][0] - want[i][0], at[i][1] - want[i][1]], was = me.off[i] ?? own, off: [number, number] = [was[0] + (own[0] - was[0]) * step, was[1] + (own[1] - was[1]) * step];
+      if (Math.hypot(own[0] - off[0], own[1] - off[1]) > 0.2) me.busy = true; else { off[0] = own[0]; off[1] = own[1]; }
+      me.off[i] = off;
+      const p: [number, number] = [want[i][0] + off[0], want[i][1] + off[1]], dx = p[0] - real[i][0], dy = p[1] - real[i][1];
+      tile.style.translate = dx || dy ? `${(dx / z).toFixed(2)}px ${(dy / z).toFixed(2)}px` : '';
+      const end = tie(p, real[i], names[i], box), parts = [...(leads.current?.children ?? [])].map((g) => g.children[i]), [ring, core, dots] = parts;
+      if (!dots) return;
+      parts.forEach((part) => part.classList.toggle('off', !end));
+      if (!end) return;
+      const back = (v: [number, number]) => `${((v[0] - x) / z).toFixed(2)} ${((v[1] - y) / z).toFixed(2)}`;
+      for (const path of [ring, core]) path.setAttribute('d', `M${back(end.from)} L${back(end.at)}`);
+      dots.setAttribute('transform', `translate(${back(end.at)}) scale(${(1 / z).toFixed(4)}) rotate(${(end.turn ?? 0).toFixed(1)})`);
+      dots.classList.toggle('far', end.turn !== undefined);
+    });
+    leads.current?.style.setProperty('--u', (1 / z).toFixed(4));
   };
   const wake = (ms: number) => {
     const me = run.current;
     me.until = Math.max(me.until, performance.now() + ms);
-    const tick = () => { place.current(); me.frame = performance.now() < me.until ? requestAnimationFrame(tick) : 0; };
+    const tick = () => { place.current(); me.frame = performance.now() < me.until || me.busy ? requestAnimationFrame(tick) : 0; };
     if (!me.frame) me.frame = requestAnimationFrame(tick);
   };
-  useLayoutEffect(() => { place.current(); wake(1700); }, [perches, shot, live]);
+  const was = useRef(false);
+  useLayoutEffect(() => { if (!live && !was.current) return; was.current = true; place.current(); wake(1700); }, [perches, shot, live]);
   useEffect(() => {
     const go = () => { place.current(); wake(500); };
     moved.add(go);
@@ -281,7 +336,7 @@ function Tile({ q, shown, close, pressed, z, move, order, wait, touched, tag, tr
         <span class="tile-hit" />
         <img src={art(q.id)} alt="" draggable={false} />
         <span class="tile-name" style={{ transform: `translateX(${tag.toFixed(1)}px)` }}>
-          <span class="map-name"><Way />{q.name}</span>
+          <span class="map-name">{q.name}</span>
         </span>
       </button>
     </div>

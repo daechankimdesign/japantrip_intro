@@ -1,8 +1,9 @@
 import { Component } from 'preact';
-import { allSettled, onArt, ready, startLoading, warm } from './art';
+import { arrive, onArrival, onArt, poised, ready, rescue, startLoading, stir, warm } from './art';
 import { dressBars, shrinkBar } from './bars';
 import { ART, citiesFor, fit, type City, type CityKey, type View } from './geo';
-import { capture, isCalm, NIGHTFALL, OPENS, PRINT, PULL, RETURN, scaleOf } from './motion';
+import { capture, CHECK, CROSSING, isCalm, NIGHTFALL, OPENS, PRINT, PULL, RETURN, scaleOf } from './motion';
+import { asks, Check } from './scenes/Check';
 import { CityMap } from './scenes/CityMap';
 import { FlightySheet } from './scenes/FlightySheet';
 import { Home } from './scenes/Home';
@@ -32,6 +33,8 @@ export interface State {
   live: boolean;
   waiting: boolean;
   vw: number; vh: number; notch: number;
+  /** She has said that it is her: the itinerary is gone, and the printer may start. */
+  met: boolean;
   // ticket
   torn: boolean;
   /** Looking the ticket over. 0: it is printing. 1: its left side. 2: the highlighter circles where and when. 3: the tip, ready to tear. */
@@ -57,8 +60,8 @@ export interface State {
   turning: boolean;
   tab: 'landmarks' | 'places';
   pick: number | null; via: number | null; touched: boolean;
-  /** The ticket home. 0: still above the screen. 1: it falls in. 2: it turns level. 3: the circles. 4: it slides out. */
-  leg: 0 | 1 | 2 | 3 | 4;
+  /** The ticket home. 0: still left of the screen. 1: it slides in. 2: close up, with the circles. 3: it slides out. */
+  leg: 0 | 1 | 2 | 3;
   // home
   sheet: boolean; copied: number | null; copyOk: boolean;
 }
@@ -66,7 +69,9 @@ interface Props { trip: Trip; preview: Preview }
 
 const HOME_KEY = 'ticket:home';
 const THEME = ['#FFFFFF', '#FFFFFF', '#03060F', '#03060F', '#03060F', '#F7F3EA', '#0E1226', '#03060F', '#F7F3EA', '#0A1730', '#F7F3EA', '#F7F3EA', '#F7F3EA'];
-const LABEL = ['', 'Tear it for me', '', '', '', 'Time to eat!', 'Off to Yokohama', '', 'Time to eat!', 'See all four days', 'What about the way home?', '', 'Add to Flighty'];
+/** How long each scene moves after it opens, ms. Meanwhile nothing is fetched or decoded that can wait. */
+const MOVES = [0, 5200, 5200, 2200, 1200, 1800, 2000, 2200, 1800, 2000, 1000, 7000, 1000];
+const LABEL = ['', 'Tear it for me', '', '', '', 'Time to eat!', 'Next stop: Yokohama', '', 'Time to eat!', 'See the full itinerary', 'See the flight home', '', 'Add to Flighty'];
 
 const inkAt = (step: number, now = true): State['ink'] => {
   const at = (s: number): Ink => (step > s || (step === s && now) ? 'yes' : 'no');
@@ -83,6 +88,9 @@ export class Reveal extends Component<Props, State> {
   private stopBar?: () => void;
   /** Set while a step waits for its pictures. */
   private stopWait?: () => void;
+  private stopWatch?: () => void;
+  /** Counts where she asked to go: only the latest counts. */
+  private wish = 0;
   private notchProbe = document.createElement('div');
   private hold: { x: number; y: number; k: number; moved: boolean; over: boolean } | null = null;
   private dragged = false;
@@ -97,9 +105,9 @@ export class Reveal extends Component<Props, State> {
     const step = p.start ? Number(p.start) : resume;
     this.state = {
       step, live: false, waiting: false, vw: innerWidth, vh: innerHeight, notch: Number(p.notch ?? 0),
-      torn: false, wide: true, arrived: step >= STEP.orbit, look: step ? 3 : 0,
+      met: step > STEP.printer || !asks(props.trip), torn: false, wide: true, arrived: step >= STEP.orbit, look: step ? 3 : 0,
       ink: inkAt(step, p.ink !== 'no'), tool: null, tug: null, auto: false, pace: 1,
-      dive: false, shown: false, turning: false, tab: p.tab === 'places' ? 'places' : 'landmarks', pick: Number(p.spot ?? 0) || null, via: null, touched: false, leg: step > STEP.ticketHome ? 4 : 0,
+      dive: false, shown: false, turning: false, tab: p.tab === 'places' ? 'places' : 'landmarks', pick: Number(p.spot ?? 0) || null, via: null, touched: false, leg: step > STEP.ticketHome ? 3 : 0,
       sheet: p.sheet === 'open', copied: null, copyOk: false,
     };
   }
@@ -124,15 +132,23 @@ export class Reveal extends Component<Props, State> {
     this.stopArt?.();
     this.stopBar?.();
     this.stopWait?.();
+    this.stopWatch?.();
     this.timers.forEach(clearTimeout);
     this.notchProbe.remove();
   }
   componentDidUpdate(_: Props, was: State) {
-    if (was.step === this.state.step) return;
+    const now = this.state;
+    if (was.pick !== now.pick || was.tab !== now.tab || (was.ink !== now.ink && now.auto)) stir(1500);
+    if (was.step === now.step) return;
     // Once it is up, the passport opens by itself. A tap opens it sooner.
     if (was.step === STEP.orbit && this.state.step === STEP.passport) this.later(() => { if (this.state.step === STEP.passport) this.next(); }, OPENS * 1000);
     if (this.state.step === STEP.ticketHome) this.lookOverReturn();
     this.dress();
+    stir(MOVES[this.state.step]);
+    arrive(this.state.step);
+    // The passport comes up by itself after the flight, and no tap says that she waits for it. So the next scene is watched from here.
+    this.stopWatch?.();
+    this.stopWatch = rescue(now.step + 1, now.step === STEP.orbit ? 2500 : MOVES[now.step] + 1500);
     warm(this.state.step + 1);
     try { if (this.state.step === STEP.home) sessionStorage.setItem(HOME_KEY, '1'); else sessionStorage.removeItem(HOME_KEY); } catch { /* private mode */ }
   }
@@ -150,36 +166,54 @@ export class Reveal extends Component<Props, State> {
   /** Run now if the scene's pictures are here, otherwise as soon as they are. Only her latest choice waits. */
   private whenReady(step: number, fn: () => void) {
     this.stopWaiting();
-    if (ready(step) || allSettled()) return fn();
+    if (ready(step)) return fn();
     this.setState({ waiting: true });
-    this.stopWait = onArt(() => {
+    const calm = rescue(step), off = onArrival(() => {
       if (!ready(step)) return;
       this.stopWaiting();
       fn();
     });
+    this.stopWait = () => { calm(); off(); };
   }
   /** She went somewhere else meanwhile: do not pull her away from it when the pictures arrive. */
   private stopWaiting() {
+    this.wish++;
     if (!this.stopWait) return;
     this.stopWait();
     this.stopWait = undefined;
     this.setState({ waiting: false });
   }
   go = (step: number, tab: State['tab'] = 'landmarks') => this.whenReady(step, () => {
+    const from = this.state.step, id = ++this.wish;
+    // Day turns into night, or night into day, only once the other map is decoded. Otherwise it would pop up half way through.
+    const other = (isNight(step) && step === from + 1) || (isDay(step) && step === from - 1) ? (isNight(step) ? step : step === STEP.tokyoDay ? STEP.passport : STEP.stampYokohama) : 0;
+    if (other && !isCalm()) void poised(other).then(() => { if (this.wish === id && this.state.step === from) this.enter(step, tab); });
+    else this.enter(step, tab);
+  });
+  private enter(step: number, tab: State['tab']) {
     this.setState((o) => {
       const forward = o.step === step - 1, shown = isDay(step) && forward;
-      const dive = forward && (step === STEP.passport || step === STEP.stampYokohama || (o.dive && !isNight(step)));
+      // The fall is over before the passport can be stamped. On the map itself it must be gone, or the camera stays where the
+      // fall ended and never moves to the middle of the pins she looks at.
+      const dive = forward && (step === STEP.passport || step === STEP.stampYokohama || (o.dive && step === STEP.stampTokyo));
       const turning = (isNight(step) && forward) || (isDay(step) && o.step === step + 1);
       if (turning) this.later(() => this.setState({ turning: false }), NIGHTFALL * 1000);
       return { step, live: true, leg: step === STEP.ticketHome ? 0 : o.leg, pick: null, via: null, touched: false, turning, dive, shown, tab, pace: shown ? Math.max(0.45, 1 - Math.max(0, o.tug ?? 0) / this.exit()) ** 0.7 : 1, tug: null, auto: false, tool: null };
     });
-  });
+  }
   /** The ticket prints by itself, a moment after the page opens, and not before she is looking at it. */
   private print = () => {
     document.removeEventListener('visibilitychange', this.print);
-    if (this.state.step !== STEP.printer) return;
+    if (this.state.step !== STEP.printer || !this.state.met) return;
     if (document.hidden) return document.addEventListener('visibilitychange', this.print);
     this.later(() => { if (this.state.step === STEP.printer) this.next(); }, PRINT.wait * 1000);
+  };
+  /** It is her. The itinerary goes up, and then the printing begins. */
+  confirm = () => {
+    if (this.state.met) return;
+    this.setState({ met: true, live: true });
+    stir((CHECK.lift + PRINT.wait) * 1000);
+    this.later(this.print, CHECK.lift * 1000);
   };
   /** Back to the first page, as if the ticket had never been printed. */
   restart = () => {
@@ -188,7 +222,7 @@ export class Reveal extends Component<Props, State> {
     this.timers = [];
     this.trip++;
     this.setState({
-      step: STEP.printer, live: false, torn: false, wide: true, arrived: false, look: 0, ink: inkAt(STEP.printer), tool: null, tug: null, auto: false, pace: 1,
+      step: STEP.printer, live: false, met: !asks(this.props.trip), torn: false, wide: true, arrived: false, look: 0, ink: inkAt(STEP.printer), tool: null, tug: null, auto: false, pace: 1,
       dive: false, shown: false, turning: false, tab: 'landmarks', pick: null, via: null, touched: false, sheet: false, copied: null,
     }, this.print);
   };
@@ -205,6 +239,7 @@ export class Reveal extends Component<Props, State> {
   next = () => {
     const { step, ink, waiting } = this.state;
     if (waiting) return;
+    if (!this.state.met) return this.confirm();
     if (step === STEP.printer) { this.go(STEP.ticket); return this.lookOver(); }
     if (step === STEP.ticket) return this.state.look < 3 ? this.seen() : this.tear();
     if (step === STEP.orbit && !this.state.arrived) return;
@@ -234,24 +269,24 @@ export class Reveal extends Component<Props, State> {
   seen = () => { if (this.state.step === STEP.ticket && this.state.look < 3) this.setState({ look: 3 }); };
   /** The ticket home goes by on its own, with real time to read it also when nothing may move. */
   private lookOverReturn() {
-    const id = ++this.trip, to = (leg: 1 | 2 | 3, at: number) => this.at(id, at, () => this.setState((o) => (o.leg < leg ? { leg, live: true } : null)));
-    if (isCalm()) to(3, 0); else { to(1, RETURN.in); to(2, RETURN.turn); to(3, RETURN.close); }
+    const id = ++this.trip, to = (leg: 1 | 2, at: number) => this.at(id, at, () => this.setState((o) => (o.leg < leg ? { leg, live: true } : null)));
+    if (isCalm()) to(2, 0); else { to(1, RETURN.in); to(2, RETURN.close); }
     this.at(id, RETURN.out, this.sendOff);
   }
   private at(id: number, s: number, fn: () => void) { this.timers.push(window.setTimeout(() => { if (this.trip === id && this.state.step === STEP.ticketHome) fn(); }, s * 1000)); }
   /** It leaves, and the last page comes up as it does. */
   private sendOff = () => {
-    if (this.state.leg === 4) return;
+    if (this.state.leg === 3) return;
     const id = ++this.trip;
-    this.setState({ leg: 4, live: true });
+    this.setState({ leg: 3, live: true });
     this.at(id, isCalm() ? 0 : RETURN.slide * 0.7, () => this.go(STEP.home));
   };
   /** A tap goes straight to the circles, and from there on to the last page. */
   sawReturn = () => {
-    if (this.state.step !== STEP.ticketHome || this.state.leg === 4) return;
-    if (this.state.leg === 3) return this.sendOff();
+    if (this.state.step !== STEP.ticketHome || this.state.leg === 3) return;
+    if (this.state.leg === 2) return this.sendOff();
     const id = ++this.trip;
-    this.setState({ leg: 3, live: true });
+    this.setState({ leg: 2, live: true });
     this.at(id, RETURN.out - RETURN.close, this.sendOff);
   };
   /** By hand the tip is already flying off. Otherwise the paper first has to tear by itself. */
@@ -260,8 +295,8 @@ export class Reveal extends Component<Props, State> {
     this.setState({ torn: true, live: true, wide: false });
     this.later(() => this.whenReady(STEP.orbit, () => {
       this.go(STEP.orbit);
-      this.later(() => this.setState({ wide: true }), 550);
-      this.later(() => this.setState({ arrived: true }), 550 + 4300);
+      this.later(() => this.setState({ wide: true }), CROSSING.wait * 1000);
+      this.later(() => this.setState({ arrived: true }), (CROSSING.wait + CROSSING.passport) * 1000);
     }), byHand ? 420 : 1000);
   }
 
@@ -376,6 +411,7 @@ export class Reveal extends Component<Props, State> {
       <main class="stage" style={{ width: f.w, height: f.h, left: (s.vw - f.w * f.k) / 2, top: (s.vh - f.h * f.k) / 2, transform: `scale(${f.k})`, '--k': f.k, background: step >= STEP.itinerary ? THEME[step] : undefined }}>
         <Orbit s={s} tr={tr} fit={f} box={artBox} trip={trip} focus={this.cities[0].focus} />
         {step <= STEP.orbit && <Printer app={this} s={s} tr={tr} fit={f} trip={trip} pull={Number(preview.pull ?? 0) / 100} />}
+        {step === STEP.printer && asks(trip) && <Check app={this} s={s} tr={tr} fit={f} trip={trip} />}
         {this.cities.map((c, i) => <CityMap key={c.key} app={this} s={s} tr={tr} fit={f} city={c} days={trip.itinerary.map((d) => d.day)} index={i} />)}
 
         {/* The map darkens a little behind the passport, more where words stand on it */}
@@ -383,9 +419,9 @@ export class Reveal extends Component<Props, State> {
           opacity: bookUp ? Math.max(0, 1 - down / (exit * 0.7)) : 0, visibility: bookUp ? 'visible' : 'hidden',
           transition: tr(tug !== null ? 'none' : bookUp ? 'opacity 1.2s .2s, visibility 0s' : 'opacity .7s, visibility 0s .7s'),
         }} />
-        {step >= STEP.orbit && step <= STEP.yokohamaNight && <Passport app={this} s={s} tr={tr} fit={f} trip={trip} tug={tug} down={down} exit={exit} pace={pace} />}
+        {(step >= STEP.orbit || (step === STEP.ticket && s.look === 3)) && step <= STEP.yokohamaNight && <Passport app={this} s={s} tr={tr} fit={f} trip={trip} tug={tug} down={down} exit={exit} pace={pace} />}
         {step >= STEP.yokohamaNight && <Home app={this} s={s} tr={tr} fit={f} trip={trip} cities={this.cities} />}
-        {step >= STEP.itinerary && <ReturnTicket app={this} s={s} tr={tr} fit={f} trip={trip} />}
+        {step >= STEP.yokohamaNight && <ReturnTicket app={this} s={s} tr={tr} fit={f} trip={trip} />}
 
         <nav class="bar" inert={s.sheet} style={{
           animation: s.live && !isCalm() && s.shown ? `arrive .45s ${(PULL * pace * 0.7).toFixed(2)}s both` : 'none',
@@ -400,7 +436,7 @@ export class Reveal extends Component<Props, State> {
             animation: s.live && !isCalm() && s.shown ? `arrive .45s ${(PULL * pace * 0.7).toFixed(2)}s both` : 'none',
           }}><Chevron /></button>
         )}
-        {step === STEP.home && <FlightySheet app={this} s={s} tr={tr} codes={[trip.there.code, trip.home.code]} />}
+        {step === STEP.home && <FlightySheet app={this} s={s} tr={tr} flights={[trip.there, trip.home]} />}
       </main>
     );
   }

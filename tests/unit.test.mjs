@@ -15,6 +15,19 @@ test('the stage is exactly the design at 390 x 844', () => {
   assert.deepEqual([f.k, f.w, f.h, f.lift, f.m, f.x, f.y, f.bookTop, f.hintTop], [1, 390, 844, 0, 1, 0, 0, 150, 676]);
 });
 
+test('after the landing the two cities stand in the middle, between title and passport, and the picture still covers the screen', () => {
+  const [x, y, z] = geo.OVER_JAPAN.match(/-?[\d.]+/g).map(Number), { EAST } = geo;
+  for (let w = 320; w <= 1440; w += 7) for (let h = 480; h <= 1100; h += 11) for (const notch of [0, 20, 47, 59]) {
+    const f = geo.fit(w, h, notch), at = `${w}x${h} notch ${notch}`, by = geo.settle(f), place = (v) => f.y + (v + by) * f.m;
+    assert.ok(Math.abs(f.x + (347 * z + x) * f.m - f.w / 2) < 60 * f.m, `${at}: Tokyo is off to the side`);
+    assert.ok(place(381) > 100 - f.lift && place(503) < f.h - 270, `${at}: the cities are under the title or the passport`);
+    for (const dy of [0, by]) {
+      assert.ok(f.x + ((EAST.left + EAST.width) * z + x) * f.m >= f.w, `${at}: the picture ends at the right`);
+      assert.ok(f.y + (EAST.top * z + y + dy) * f.m <= 0 && f.y + (844 * z + y + dy) * f.m >= f.h, `${at}: the picture ends above or below`);
+    }
+  }
+});
+
 test('on every phone shape the stage fits, the art covers it, and the passport hint stays on it', () => {
   for (let w = 320; w <= 1440; w += 7) for (let h = 480; h <= 1100; h += 11) for (const notch of [0, 20, 47, 59]) {
     const f = geo.fit(w, h, notch), at = `${w}x${h} notch ${notch}`, e = 0.01;
@@ -172,6 +185,28 @@ test('every landmark shows between the title and the card, apart from the others
   }
 });
 
+test('landmarks stay on the screen and apart wherever the map is dragged, tied to their places', () => {
+  const sets = [[[187, 532], [['Senso-ji', 208.27, 267.59, -15], ['Skytree', 254.82, 254.32, 15], ['Tokyo Tower', 233.93, 464.9], ['Shibuya Crossing', 119.66, 532.76]]], [[233, 529], [['Landmark Tower', 163.58, 280.69], ['Cosmo Clock', 251.85, 313.16], ['Red Brick Warehouse', 303.29, 400.63], ['Chinatown', 203.33, 529.32]]]];
+  const { up, down, side } = geo.MARK;
+  for (const [w, h, notch] of [[375, 667, 0], [390, 745, 0], [390, 844, 47], [430, 932, 59]]) sets.forEach(([focus, list], k) => {
+    const f = geo.fit(w, h, notch), cam = geo.overview(f, focus, k ? 135 : 0), pins = list.map(([name, x, y, tag]) => ({ name, at: [x, y], tag })), names = geo.labels(f, cam, pins), box = geo.sight(f), off = geo.perch(f, cam, pins);
+    const steps = [0, 0.25, 0.5, 0.75, 1], along = (i, n) => cam.min[i] + (cam.max[i] - cam.min[i]) * n;
+    for (const u of steps) for (const v of steps) {
+      const real = pins.map((q) => [cam.x + along(0, u) + q.at[0] * cam.z, cam.y + along(1, v) + q.at[1] * cam.z]);
+      const want = real.map(([x, y], i) => { const left = off[i][1] > 0 ? Math.min(1, Math.max(0, (off[i][1] - along(1, v)) / off[i][1])) : 0; return [x + off[i][0] * left, y + off[i][1] * left]; });
+      const at = geo.stay(want, real, names, box);
+      at.forEach(([x, y], i) => {
+        const say = `${w}x${h} ${pins[i].name} at ${u},${v}`;
+        assert.ok(x - side >= box[0] - 1 && x + side <= box[2] + 1 && y - up >= box[1] - 13 && y + down <= box[3] + 1, `${say} is off the screen`);
+        at.slice(i + 1).forEach((q, j) => assert.ok(Math.abs(q[0] - x) > side * 2 - 8 || Math.abs(q[1] - y) > up + 12, `${say} covers ${pins[i + 1 + j].name}`));
+        const end = geo.tie([x, y], real[i], names[i], box);
+        if (end && end.turn === undefined) assert.deepEqual(end.at, real[i]);
+        if (!end) assert.ok(Math.hypot(real[i][0] - x, real[i][1] - y) < 90, `${say} is not tied to its place`);
+      });
+    }
+  });
+});
+
 test('no edge of a picture shows on the trip to the far place and back, from any view and broken off anywhere', () => {
   const tall = (h) => [300, 420].map((dot) => Math.min(dot, h));
   for (const [w, h, notch] of [[320, 568, 0], [375, 553, 0], [375, 667, 0], [390, 844, 47], [430, 932, 59], [768, 1024, 0]]) {
@@ -192,4 +227,36 @@ test('no edge of a picture shows on the trip to the far place and back, from any
       });
     }
   }
+});
+
+test('every picture has a small copy for a weak connection, of the same shape, and the story runs on 750 KB of them', async () => {
+  const { NEEDS, EXTRA } = await vite.ssrLoadModule('/src/art.ts'), dir = resolve('src/art');
+  // Width and height, from the first bytes of a WebP file.
+  const size = (file) => {
+    const b = readFileSync(file), kind = b.toString('latin1', 12, 16);
+    if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+    if (kind === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; }
+    return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  };
+  const names = readdirSync(dir).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
+  assert.deepEqual([...Object.values(NEEDS), ...Object.values(EXTRA)].flat().sort(), names.sort(), 'a picture is fetched that is not there, or is there and never fetched');
+  for (const n of names) {
+    const [w, h] = size(join(dir, `${n}.webp`)), [a, b] = size(join(dir, 'light', `${n}.webp`));
+    assert.ok(a < w && Math.abs(b - (h * a) / w) <= 2, `${n}: the small copy is out of date. Run python3 scripts/light.py`);
+  }
+  const weigh = Object.values(NEEDS).flat().reduce((sum, n) => sum + readFileSync(join(dir, 'light', `${n}.webp`)).length, 0);
+  assert.ok(weigh < 750 * 1024, `the small pictures weigh ${Math.round(weigh / 1024)} KB`);
+});
+
+test('the opening itinerary zooms about the fingers and never leaves its place', async () => {
+  const { settled, around, MOST } = await vite.ssrLoadModule('/src/zoom.ts');
+  const rest = { x: 17, y: 60, w: 356, h: 483 }, area = { x: 17, y: 20, w: 356, h: 563 };
+  assert.deepEqual(settled({ x: 90, y: -300, z: 0.6 }, rest, area), { x: 0, y: 0, z: 1 }, 'let go too small, it lies where it was');
+  for (let z = 1; z <= 6; z += 0.37) for (const [x, y] of [[0, 0], [4000, 4000], [-4000, 4000], [-4000, -4000], [35, -80]]) {
+    const v = settled({ x, y, z }, rest, area), l = rest.x + v.x, t = rest.y + v.y, w = rest.w * v.z, h = rest.h * v.z, e = 0.02;
+    assert.ok(v.z <= MOST && l <= area.x + e && l + w >= area.x + area.w - e, 'a gap at the side');
+    assert.ok(h <= area.h ? Math.abs(t + h / 2 - area.y - area.h / 2) < e : t <= area.y + e && t + h >= area.y + area.h - e, 'a gap above or below');
+  }
+  const a = { x: -30, y: 12, z: 1.4 }, b = around(a, 2.8, 200, 300, rest), under = (v) => [(200 - rest.x - v.x) / v.z, (300 - rest.y - v.y) / v.z];
+  under(a).forEach((n, i) => assert.ok(Math.abs(n - under(b)[i]) < 1e-9, 'what is under the fingers slips away'));
 });
