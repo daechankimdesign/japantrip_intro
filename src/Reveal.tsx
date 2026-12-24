@@ -408,7 +408,7 @@ export class Reveal extends Component<Props, State> {
     const turn = s.turning ? { transition: tr(`background ${NIGHTFALL}s ease-in-out, color ${NIGHTFALL}s ease-in-out`) } : {};
 
     return (
-      <main class="stage" style={{ width: f.w, height: f.h, left: (s.vw - f.w * f.k) / 2, top: (s.vh - f.h * f.k) / 2, transform: `scale(${f.k})`, '--k': f.k, background: step >= STEP.itinerary ? THEME[step] : undefined }}>
+      <main class="stage" style={{ width: f.w, height: f.h, left: (s.vw - f.w * f.k) / 2, top: (s.vh - f.h * f.k) / 2, transform: `scale(${f.k})`, '--k': f.k, background: step >= STEP.itinerary ? THEME[step] : step <= STEP.ticket ? 'var(--first)' : undefined }}>
         <Orbit s={s} tr={tr} fit={f} box={artBox} trip={trip} focus={this.cities[0].focus} />
         {step <= STEP.orbit && <Printer app={this} s={s} tr={tr} fit={f} trip={trip} pull={Number(preview.pull ?? 0) / 100} />}
         {step === STEP.printer && asks(trip) && <Check app={this} s={s} tr={tr} fit={f} trip={trip} />}

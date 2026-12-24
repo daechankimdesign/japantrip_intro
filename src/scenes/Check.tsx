@@ -36,7 +36,8 @@ function Page({ ticket, width, sharp, close, done }: { ticket: Ticket; width: nu
     printer behind it starts. */
 export function Check({ app, s, tr, fit, trip }: { app: Reveal; s: State; tr: (v: string) => string; fit: Fit; trip: Trip }) {
   const [drawn, setDrawn] = useState(false), { met } = s;
-  const top = Math.max(20, 62 - fit.lift), room = fit.h - 150 - top, width = Math.min(fit.w - 36, (room * PART.w) / PART.h), tall = (width * PART.h) / PART.w;
+  // At least enough above the paper for the bird.
+  const top = Math.max(46, 62 - fit.lift), room = fit.h - 150 - top, width = Math.min(fit.w - 36, (room * PART.w) / PART.h), tall = (width * PART.h) / PART.w;
   const y = top + (room - tall) / 2, x = (fit.w - width) / 2;
   const [near, setNear] = useState(false), [close, setClose] = useState(false);
   const zoom = useZoom({ x, y, w: width, h: tall }, { x: 18, y: top, w: fit.w - 36, h: room }, fit.k, (n, still) => { setNear(n); if (n && still) setClose(true); });
@@ -51,8 +52,8 @@ export function Check({ app, s, tr, fit, trip }: { app: Reveal; s: State; tr: (v
           style={{ left: x, top: y, width, height: tall }}>
           <Page ticket={trip.ticket!} width={width} sharp={fit.k * Math.min(3, devicePixelRatio || 1)} close={close} done={() => setDrawn(true)} />
         </div>
-        {/* On the edge of the paper, and away with it. Not while she zooms in, nor where a short phone has no room above. */}
-        {y > 44 && <img class="friend" src={bird} alt="" draggable={false} style={{ left: x + width - 60, top: y - 40, width: 40, opacity: near ? 0 : 1, transition: tr('opacity .2s') }} />}
+        {/* On the edge of the paper, and away with it. Not while she zooms in. */}
+        <img class="friend" src={bird} alt="" draggable={false} style={{ left: x + width - 60, top: y - 40, width: 40, opacity: near ? 0 : 1, transition: tr('opacity .2s') }} />
         </div>
         <i aria-hidden="true" class="check-veil" style={{ opacity: near && !met ? 1 : 0 }} /><i aria-hidden="true" class="check-veil deep" style={{ opacity: near && !met ? 1 : 0 }} />
         <div class="fill still" style={{ opacity: met ? 0 : 1, transition: tr('opacity .2s') }}>

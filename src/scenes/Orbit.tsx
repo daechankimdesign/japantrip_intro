@@ -1,16 +1,12 @@
 import type { CSSProperties } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { art } from '../art';
+import { flight, glide, GLIDE, KOREA, ROUTE, SLEIGH, sleighAt } from '../flight';
 import { camera, drift, EAST, NEAR_TOKYO, orbitAt, OVER_JAPAN, rest, REST, type Fit } from '../geo';
 import { CROSSING, EASE, FALLING, isCalm, PANNING } from '../motion';
 import type { State } from '../Reveal';
 import type { Trip } from '../trip';
 
-/** Over Korea, where the crossing starts. Any closer and the picture, 4 px to each of ours, goes soft on a phone. */
-const KOREA = camera(0, -250, 1.4);
-/** Quick at first, with most of its time left for Japan. */
-const GLIDE = 'cubic-bezier(.4,0,.12,1)';
-const ROUTE = 'M76 426 C 156 356 262 380 347 461';
 interface Props { s: State; tr: (v: string) => string; fit: Fit; box: CSSProperties; trip: Trip; focus: [number, number] }
 
 /** Minutes from take-off to landing. Korea and Japan share one time zone. 0 when the trip does not say. */
@@ -26,17 +22,18 @@ export function Orbit({ s, tr, fit, box, trip, focus }: Props) {
   const { step, wide } = s, here = step === 2, down = step >= 3, t = trip.there, whole = minutes(t.departs, t.arrives);
   const plane = useRef<HTMLImageElement>(null), time = useRef<HTMLSpanElement>(null);
   const fly = wide && s.live && !isCalm() && here;
-  // The flight time counts with the plane: however far it is along its line.
-  useEffect(() => {
-    if (!fly || !whole) return;
+  // The flight time counts with the sleigh: however far it is along its line.
+  useLayoutEffect(() => {
+    if (!fly) return;
+    const going = plane.current!.animate(flight(), { duration: CROSSING.camera * 1000 });
     let frame = 0;
     const tick = () => {
-      const part = Math.min(1, parseFloat(getComputedStyle(plane.current!).offsetDistance) / 100 || 0);
+      const part = glide(Math.min(1, Number(going.currentTime ?? 0) / 1000 / CROSSING.plane));
       if (time.current) time.current.textContent = clock(Math.floor(whole * part));
       if (part < 1) frame = requestAnimationFrame(tick);
     };
-    tick();
-    return () => cancelAnimationFrame(frame);
+    if (whole) tick();
+    return () => { cancelAnimationFrame(frame); going.cancel(); };
   }, [fly]);
   if (step > 5) return null;
 
@@ -61,9 +58,9 @@ export function Orbit({ s, tr, fit, box, trip, focus }: Props) {
               <path d={ROUTE} fill="none" stroke="#FFFFFF" stroke-opacity=".92" stroke-width="1" stroke-linecap="round" pathLength={100} stroke-dasharray="100 100" stroke-dashoffset={wide ? 0 : 100} style={{ transition: out(`stroke-dashoffset ${CROSSING.plane}s ${GLIDE}`) }} />
               <circle cx="76" cy="426" r="2.6" fill="#FFFFFF" />
             </svg>
-            <img ref={plane} class="plane" src={art('sleigh')} alt="" draggable={false} style={{ offsetPath: `path('${ROUTE}')`, transform: `scale(${wide ? 0.52 : 0.8})`, animation: fly ? `plane-size ${CROSSING.camera}s ${GLIDE} backwards` : 'none', offsetDistance: wide ? '100%' : '0%', opacity: down ? 0 : 1, transition: out(`offset-distance ${CROSSING.plane}s ${GLIDE}`) }} />
           </div>
         </div>
+        <img ref={plane} class="plane" src={art('sleigh')} alt="" draggable={false} style={{ left: -SLEIGH.w * SLEIGH.x, top: -SLEIGH.h * SLEIGH.y, width: SLEIGH.w, height: SLEIGH.h, transformOrigin: `${SLEIGH.x * 100}% ${SLEIGH.y * 100}%`, transform: sleighAt(wide ? 1 : 0), opacity: down ? 0 : 1, ...pan, transition: tr(panning) }} />
         <svg aria-hidden="true" class="origin still" width="390" height="844" viewBox="0 0 390 844" style={{ ...label, ...pan, transition: tr(`${label.transition}, ${panning}`) }}><circle cx="245" cy="390" r="9" fill="#FFFFFF" fill-opacity=".28" /><circle cx="245" cy="390" r="3.6" fill="#FFFFFF" /><path d="M245 395 V 418" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1" /></svg>
         <div class="stops glass-dark" style={{ ...label, transform: rise, ...pan, transition: tr(`${label.transition}, ${panning}`) }}>
           <div><span>Tokyo</span><span lang="ja">東京</span></div>
