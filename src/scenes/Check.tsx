@@ -53,7 +53,7 @@ export function Check({ app, s, tr, fit, trip }: { app: Reveal; s: State; tr: (v
         <i aria-hidden="true" class="check-veil" style={{ opacity: near && !met ? 1 : 0 }} /><i aria-hidden="true" class="check-veil deep" style={{ opacity: near && !met ? 1 : 0 }} />
         <div class="fill still" style={{ opacity: met ? 0 : 1, transition: tr('opacity .2s') }}>
           <h1 class="check-ask">Are you passenger {trip.name}?</h1>
-          <div class="bar"><button type="button" class="bar-next" onClick={app.confirm} style={{ background: '#1C1C1E', color: '#FFFFFF' }}>Confirm</button></div>
+          <div class="bar"><button type="button" class="bar-next" onClick={app.confirm}>Confirm</button></div>
         </div>
       </div>
     </section>

@@ -7,7 +7,7 @@ import type { Trip } from '../trip';
 import { loop, Marks } from './Printer';
 
 /** Around TO, which is longer here than on the way there, and around TIME. */
-const WHERE = loop(71.5, 85.5, 42, 12), WHEN = loop(199, 57, 21, 10.5);
+const WHERE = loop(71.5, 85.5, 42, 12), WHEN = loop(201.5, 64, 22, 9.5);
 
 /** The same boarding pass, for the way home. It never comes apart, so it is drawn once and then only moves. */
 function Paper({ trip, scale, now }: { trip: Trip; scale: number; /** She is here already. */ now: boolean }) {

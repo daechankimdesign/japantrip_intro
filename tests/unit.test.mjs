@@ -15,13 +15,17 @@ test('the stage is exactly the design at 390 x 844', () => {
   assert.deepEqual([f.k, f.w, f.h, f.lift, f.m, f.x, f.y, f.bookTop, f.hintTop], [1, 390, 844, 0, 1, 0, 0, 150, 676]);
 });
 
-test('after the landing the two cities stand in the middle, between title and passport, and the picture still covers the screen', () => {
+test('after the landing the two cities stand just over the passport, without a gap of sea, and the picture still covers the screen', () => {
   const [x, y, z] = geo.OVER_JAPAN.match(/-?[\d.]+/g).map(Number), { EAST } = geo;
   for (let w = 320; w <= 1440; w += 7) for (let h = 480; h <= 1100; h += 11) for (const notch of [0, 20, 47, 59]) {
     const f = geo.fit(w, h, notch), at = `${w}x${h} notch ${notch}`, by = geo.settle(f), place = (v) => f.y + (v + by) * f.m;
     assert.ok(Math.abs(f.x + (347 * z + x) * f.m - f.w / 2) < 60 * f.m, `${at}: Tokyo is off to the side`);
     assert.ok(place(381) > 100 - f.lift && place(503) < f.h - 270, `${at}: the cities are under the title or the passport`);
-    for (const dy of [0, by]) {
+    const gap = f.h - 289 - place(496);
+    assert.ok(gap > 14 && gap < 34, `${at}: ${gap} px of sea between the cities and the passport`);
+    const landed = f.y + (geo.land(f) + 496) * f.m;
+    assert.ok(landed > f.h * 0.65 && landed < f.h * 0.8, `${at}: the plane lands ${landed} px down, over too much sea`);
+    for (const dy of [geo.land(f), by]) {
       assert.ok(f.x + ((EAST.left + EAST.width) * z + x) * f.m >= f.w, `${at}: the picture ends at the right`);
       assert.ok(f.y + (EAST.top * z + y + dy) * f.m <= 0 && f.y + (844 * z + y + dy) * f.m >= f.h, `${at}: the picture ends above or below`);
     }

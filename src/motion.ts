@@ -16,8 +16,9 @@ export const FALLING = `transform ${DIVE.fall}s cubic-bezier(.42,0,.25,1)`;
 /** The flight, seconds after the ticket is gone. One move of the camera: quickly out of Korea, then slower and slower into Japan.
     `plane` is how long it flies, `label` when the two cities get their names, and `passport` when it looks up from below: time to read them first. */
 export const CROSSING = { wait: 0.2, camera: 4.2, plane: 3.1, label: 3, passport: 4.8 };
-/** The slow pan over Japan once the plane is down. */
-export const PANNING = 'translate 9s cubic-bezier(.35,0,.25,1)';
+/** How the passport comes up to wait at the bottom. The view over Japan goes up with it, in the very same way, so they never meet. */
+export const PEEKS = '.9s cubic-bezier(.2,1.25,.4,1)';
+export const PANNING = `translate ${PEEKS}`;
 /** When the passport opens by itself, seconds after it is taken out. It needs just under one to come up. */
 export const OPENS = 1.2;
 /** How long the passport takes to leave the screen, with the map already lying behind it. */

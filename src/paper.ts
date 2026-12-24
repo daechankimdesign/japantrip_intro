@@ -2,24 +2,28 @@
 // All numbers are ticket px (366 x 152, the proportions of a real pass).
 import type { Trip } from './trip';
 import logoUrl from './brand/jejuair-white.webp';
+import pictureUrl from './brand/ticket.webp';
 
 export const PASS = { w: 366, h: 152, perf: 270 };
 /** Room around the ticket for the paper to move in. */
 export const ROOM = { left: 12, right: 96, y: 96 };
 const { w: W, h: H, perf: PERF } = PASS;
-const ORANGE = '#FF5000', INK = '#1B1D22', GREY = '#73777F';
+const ORANGE = '#FF5000', INK = '#1B1D22', GREY = '#5F636B';
 const MONO = '"B612 Mono", ui-monospace, Menlo, monospace', SANS = '-apple-system, BlinkMacSystemFont, "Inter Variable", "Apple SD Gothic Neo", sans-serif';
 
 // ---------------------------------------------------------------- what is printed on it
-let logo: HTMLImageElement | undefined;
-/** The airline's lettering and the ticket typeface. The ticket still prints if either fails to load. */
+let logo: HTMLImageElement | undefined, picture: HTMLImageElement | undefined;
+const load = async (url: string) => { const i = new Image(); i.src = url; await i.decode(); return i; };
+/** The picture on the ticket, the airline's lettering and the ticket typeface. The ticket still prints if any of them fails to load. */
 export const inkReady = () => Promise.allSettled([
   document.fonts.load(`700 12px ${MONO}`, 'A'), document.fonts.load(`400 12px ${MONO}`, 'A'),
-  new Promise<void>((ok, no) => { const i = new Image(); i.onload = () => { logo = i; ok(); }; i.onerror = no; i.src = logoUrl; }),
+  load(logoUrl).then((i) => { logo = i; }), load(pictureUrl).then((i) => { picture = i; }),
 ]);
 
 /** What one ticket says. An empty field is left off. */
 export interface Pass { code: string; date: string; departs: string; boards: string; gate: string; seat: string; from: string; fromCity: string; to: string; toCity: string; terminal?: string; arrives?: string }
+/** The way there. Its terminal is only in the airline's itinerary. */
+export const outPass = ({ there, ticket }: Trip): Pass => ({ ...there, terminal: ticket?.legs[0]?.from.terminal.match(/\w+$/)?.[0] });
 /** The way home, in the words of the first ticket. Its date there has no weekday. */
 export function returnPass({ there, home }: Trip): Pass {
   return {
@@ -43,58 +47,56 @@ export function printPass(passenger: string, t: Pass, scale: number, back = fals
     g.fillText(text, x, y);
   };
   // A small label over its value. Anything left empty in the trip is left off the ticket, label and all.
-  const field = (label: string, value: string, x: number, y: number, size: number, max: number, o: { bold?: boolean; hot?: boolean; gap?: number; small?: number } = {}) => {
+  const field = (label: string, value: string, x: number, y: number, size: number, max: number, o: { bold?: boolean; small?: number } = {}) => {
     if (!value) return;
-    if (o.hot) { g.fillStyle = ORANGE; g.fillRect(x - 4, y - 5.5, 0.5, size + 12); }
-    put(label, x, y, o.small ?? 6, { face: SANS, color: o.hot ? ORANGE : GREY, max });
-    put(value.toUpperCase(), x, y + (o.gap ?? size + 1.5), size, { bold: o.bold, max });
+    put(label, x, y, o.small ?? 6, { face: SANS, color: GREY, max });
+    put(value.toUpperCase(), x, y + size + 1.5, size, { bold: o.bold, max });
   };
   const wordmark = (x: number, y: number, w: number) => logo && g.drawImage(logo, x, y, w, (w * logo.height) / logo.width);
 
-  const paper = g.createLinearGradient(0, 0, W, H);
-  paper.addColorStop(0, '#FFFFFF'); paper.addColorStop(1, '#F8F9FA');
-  g.fillStyle = paper; g.fillRect(0, 0, W, H);
-  g.fillStyle = ORANGE; g.fillRect(27, 0, W, 22);
-  g.fillStyle = 'rgba(27,29,34,.2)';
-  for (let y = 23.5; y < H; y += 3.4) g.fillRect(PERF - 0.25, y, 0.5, 1.7);
-
-  // which way it goes into the gate
-  g.fillStyle = ORANGE; g.beginPath(); g.moveTo(11, 77); g.lineTo(19, 71.5); g.lineTo(19, 82.5); g.fill();
-  g.save(); g.translate(25, 87); g.rotate(-Math.PI / 2); put('INSERT', 0, 0, 5, { face: SANS, color: ORANGE, space: 0.3 }); g.restore();
+  // The picture holds everything that is the same on both tickets. Without it they are plain, with only the lettering.
+  if (picture) g.drawImage(picture, 0, 0, W, H);
+  else {
+    const paper = g.createLinearGradient(0, 0, W, H);
+    paper.addColorStop(0, '#FFFFFF'); paper.addColorStop(1, '#F8F9FA');
+    g.fillStyle = paper; g.fillRect(0, 0, W, H);
+    g.fillStyle = ORANGE; g.fillRect(27, 0, W, 22);
+    g.fillStyle = 'rgba(27,29,34,.2)';
+    for (let y = 23.5; y < H; y += 3.4) g.fillRect(PERF - 0.25, y, 0.5, 1.7);
+    // which way it goes into the gate
+    g.fillStyle = ORANGE; g.beginPath(); g.moveTo(11, 77); g.lineTo(19, 71.5); g.lineTo(19, 82.5); g.fill();
+    g.save(); g.translate(25, 87); g.rotate(-Math.PI / 2); put('INSERT', 0, 0, 5, { face: SANS, color: ORANGE, space: 0.3 }); g.restore();
+    wordmark(37, 4, 62);
+    put('BOARDING PASS  탑승권', 111, 14.2, 7, { face: SANS, color: '#fff', space: 0.7 });
+    wordmark(279, 6, 42);
+    put('탑승권', 338, 14, 6.5, { face: SANS, color: '#fff' });
+  }
 
   const from = `${t.fromCity} ${t.from}`, to = `${t.toCity} ${t.to}`;
-  wordmark(37, 4, 62);
-  put('BOARDING PASS  탑승권', 111, 14.2, 7, { face: SANS, color: '#fff', space: 0.7 });
-  field('NAME 성명', passenger, 37, 33, 10.5, 78, { bold: true });
+  // Placed around the drawings: Snoopy and his house take the middle from 180 on, below 76, and the right corner of the stub.
+  field('NAME 성명', passenger, 37, 34, 10.5, 78, { bold: true });
   field('FROM 출발지', from, 37, 57, 10.5, 78);
   field('TO 도착지', to, 37, 81, 10.5, 78);
-  field('FLIGHT 편명', t.code, 123, 33, 17, 56, { bold: true });
-  field('DATE 날짜', t.date, 185, 33, 9, 45);
-  field('TIME 시간', t.departs, 185, 53, 9, 45);
-  field('GATE 탑승구', t.gate, 123, 75, 16, 26, { bold: true, hot: true });
-  field('BOARDING 탑승', t.boards, 157, 75, 10, 34, { hot: true, gap: 14 });
-  field('SEAT 좌석', t.seat, 200, 75, 16, 31, { bold: true, hot: true });
-  if (back) {
-    field('TERMINAL 터미널', t.terminal ?? '', 123, 75, 16, 42, { bold: true, hot: true });
-    field('ARRIVES 도착', t.arrives ?? '', 185, 75, 10, 45, { hot: true, gap: 14 });
-  }
-  // Only a drawing of a barcode: there is nothing in it to scan.
-  g.fillStyle = INK; g.fillRect(238, 30, 24, 2.6); g.fillRect(238, 102, 24, 2.6);
-  for (let r = 0, n = 7; r < 34; r++) for (let q = 0; q < 24; q++) { n = (n * 16807) % 2147483647; if (n % 100 < 52) g.fillRect(238 + q, 34 + r * 2, 1.04, 2.04); }
-  put('A gift, not valid for travel.', 37, 124, 7, { face: SANS, color: ORANGE });
-  put('선물로 만든 티켓입니다. 실제 탑승권이 아닙니다.', 37, 134, 6.5, { face: SANS, color: GREY });
+  field('FLIGHT 편명', t.code, 123, 34, 17, 56, { bold: true });
+  field('DATE 날짜', t.date, 185, 34, 11, 50);
+  field('TIME 시간', t.departs, 185, 55, 11, 50);
+  field('TERMINAL 터미널', t.terminal ?? '', 123, 62, 16, 50, { bold: true });
+  field('ARRIVES 도착', (back && t.arrives) || '', 123, 90, 11, 50);
+  field('GATE', t.gate, 123, 90, 10, 15, { bold: true });
+  field('SEAT', t.seat, 142, 90, 10, 14, { bold: true });
+  field('BOARDING', t.boards, 160, 90, 10, 18);
+  put('A gift, not valid for travel.', 37, 134, 7, { face: SANS, color: '#C23C00' });
+  put('선물로 만든 티켓입니다. 실제 탑승권이 아닙니다.', 37, 143, 6.5, { face: SANS, color: GREY });
 
-  wordmark(279, 6, 42);
-  put('탑승권', 338, 14, 6.5, { face: SANS, color: '#fff' });
-  field('NAME 성명', passenger, 279, 32, 8.5, 79, { bold: true, small: 5.5 });
-  field('FROM 출발지', from, 279, 50, 8.5, 79, { small: 5.5 });
-  field('TO 도착지', to, 279, 68, 8.5, 79, { small: 5.5 });
+  field('NAME 성명', passenger, 279, 34, 8.5, 66, { bold: true, small: 5.5 });
+  field('FROM 출발지', from, 279, 52, 8.5, 79, { small: 5.5 });
+  field('TO 도착지', to, 279, 70, 8.5, 79, { small: 5.5 });
   if (t.code) { g.fillStyle = '#FF8A55'; g.fillRect(277.5, 84, 38, 11); put(t.code.toUpperCase(), 280, 92.4, 8.5, { max: 33 }); }
   put(t.date.toUpperCase(), 320, 92.4, 8, { max: 38 });
-  field('GATE', t.gate, 279, 106, 9.5, 18, { small: 5.5 });
-  field('BOARDING', t.boards, 301, 106, 9.5, 28, { small: 5.5 });
-  field('SEAT', t.seat, 334, 106, 13, 25, { bold: true, hot: true, small: 5.5 });
-  put('선물용 GIFT', 279, 138, 6, { face: SANS, color: GREY });
+  field('GATE', t.gate, 279, 105, 9, 18, { small: 5.5 });
+  field('BOARDING', t.boards, 300, 105, 9, 21, { small: 5.5 });
+  field('SEAT', t.seat, 279, 122, 9, 18, { bold: true, small: 5.5 });
+  put('선물용 GIFT', 279, 143, 6, { face: SANS, color: GREY });
   return c;
 }
 

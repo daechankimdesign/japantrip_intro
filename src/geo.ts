@@ -348,11 +348,15 @@ export const camera = (x: number, y: number, z: number) => `translate(${x.toFixe
 export const OVER_JAPAN = camera(-501, -601, 2.15);
 /** The orbit picture ends just east of Tokyo. This strip of sea goes on from there, in px of the picture's 390 x 844. */
 export const EAST = { left: 388, top: 200, width: 35, height: 644 };
-/** After the landing the view pans slowly up or down by this much, in map px, until the two cities stand half way between the
-    title and the passport, on every screen. 442: the middle of the pin and the label under it. */
-export const settle = (f: Fit) => Math.round(((160 - f.lift + f.h - 289) / 2 - f.y) / f.m - 442);
+/** Where the label of the two cities ends, in map px over Japan. */
+const LABEL = 496;
+/** How far the view hangs down during the flight, in map px: the plane lands well under the middle, so that Japan fills the
+    screen and no space is kept for the passport. 160: any further and the strip of sea in the east would end above. */
+export const land = (f: Fit) => Math.round(Math.min(160, (f.h * 0.78 - f.y) / f.m - LABEL));
+/** Where it goes as the passport comes up: the label stands just over the passport, without a gap of sea, on every screen. */
+export const settle = (f: Fit) => Math.round((f.h - 289 - 24 - f.y) / f.m - LABEL);
 /** The same, as the scenes use it. */
-export const drift = (f: Fit) => `0px ${settle(f)}px`;
+export const drift = (f: Fit, arrived: boolean) => `0px ${arrived ? settle(f) : land(f)}px`;
 
 // ---------------------------------------------------------------- the cities
 /** The satellite square around Tokyo, laid on the orbit picture so that it stays crisp when the camera comes close. */

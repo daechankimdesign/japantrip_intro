@@ -42,7 +42,7 @@ export function Orbit({ s, tr, fit, box, trip, focus }: Props) {
 
   const r = rest(fit, focus), ground = tr(s.dive ? FALLING : 'none');
   // The pan. The dive in CityMap starts from wherever it has got to, so both must move alike.
-  const pan = { translate: here && s.arrived ? drift(fit) : '0px 0px' }, panning = here ? (s.arrived ? PANNING : 'translate 0s') : s.dive ? FALLING.replace('transform', 'translate') : 'translate 0s';
+  const pan = { translate: step <= 2 ? drift(fit, here && s.arrived) : '0px 0px' }, panning = here ? (s.arrived ? PANNING : 'translate 0s') : s.dive ? FALLING.replace('transform', 'translate') : 'translate 0s';
   const label = { opacity: wide && here ? 1 : 0, transition: tr(here ? `opacity .5s ${CROSSING.label}s, transform .6s ${CROSSING.label}s ${EASE}` : 'opacity .2s') };
   const rise = `translateY(${wide ? 0 : 10}px)`;
   // Only the crossing is animated. Going in close happens unseen, behind the ticket.
