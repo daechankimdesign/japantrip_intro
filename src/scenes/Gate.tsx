@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dressBars } from '../bars';
 import { canScan, keyIn, readPhoto, scan } from '../scan';
+import gift from '../friends/gift.webp';
 import { loadTrip, type Trip } from '../trip';
 import './gate.css';
 
 const SAYS = {
-  other: 'That’s a different QR code. Try the one that came with your ticket.',
-  blocked: 'This page can’t use the camera. Allow it in your browser’s settings, or take a photo of the code.',
+  other: 'That’s a different QR code. Try the one that came with the ticket.',
+  blocked: 'This page can’t use the camera. Allow it in the browser’s settings, or take a photo of the code.',
   none: 'The camera didn’t open. Take a photo of the code instead.',
   unread: 'There’s no QR code in that photo. Try again, a little closer.',
-  broken: 'That didn’t load. Check your connection and try again.',
+  broken: 'That didn’t load. Check the connection and try again.',
 };
 
 /** Without the key from her QR code there is nothing to show. So she scans it here, with the camera in the page, or with a photo
@@ -77,6 +78,7 @@ export function Gate({ open }: { open: (trip: Trip) => void }) {
 
   return (
     <main class="locked gate">
+      <img class="gate-friend" src={gift} alt="" draggable={false} />
       <div class={`finder ${state}`}>
         <video ref={video} muted playsInline aria-label="Camera" style={{ opacity: state === 'looking' || state === 'found' ? 1 : 0 }} />
         <svg class="finder-code" aria-hidden="true" viewBox="0 0 84 84" fill="currentColor" style={{ opacity: live ? 0 : 1 }}>
@@ -86,8 +88,8 @@ export function Gate({ open }: { open: (trip: Trip) => void }) {
         <svg class="finder-frame" aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M4 22 V13 A9 9 0 0 1 13 4 H22 M78 4 H87 A9 9 0 0 1 96 13 V22 M96 78 V87 A9 9 0 0 1 87 96 H78 M22 96 H13 A9 9 0 0 1 4 87 V78" /></svg>
         {state === 'found' && <svg class="finder-yes" aria-hidden="true" viewBox="0 0 72 72" fill="none"><circle cx="36" cy="36" r="36" fill="#FF5000" /><path d="M22 37 L32 47 L51 27" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" /></svg>}
       </div>
-      <h1>{state === 'found' ? 'Here it comes' : 'Scan your QR code'}</h1>
-      <p role="status">{says ? SAYS[says] : { closed: 'It opens your ticket.', asking: 'Allow the camera if your phone asks.', looking: 'Hold it inside the frame.', reading: 'Looking for the code.', found: 'Your ticket is open.' }[state]}</p>
+      <h1>{state === 'found' ? 'Here it comes' : 'Scan the QR code'}</h1>
+      <p role="status">{says ? SAYS[says] : { closed: 'It opens the ticket.', asking: 'Allow the camera if the phone asks.', looking: 'Hold it inside the frame.', reading: 'Looking for the code.', found: 'The ticket is open.' }[state]}</p>
       <div class="gate-act">
         {live
           ? <button type="button" class="quiet" disabled={state === 'found'} onClick={close}>Cancel</button>

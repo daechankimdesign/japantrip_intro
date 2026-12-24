@@ -1,5 +1,6 @@
 import { useRef } from 'preact/hooks';
 import { art, ready } from '../art';
+import paw from '../friends/paw.webp';
 import type { CityKey, Fit } from '../geo';
 import { EASE, FAINT, JET, PULL, PEEKS } from '../motion';
 import { isStampStep, type Ink, type Reveal, type State } from '../Reveal';
@@ -74,6 +75,8 @@ export function Passport({ app, s, tr, fit, trip, tug, down, exit, pace }: Props
   );
 }
 
+/** Paw prints across the foot of the page: middle and turn. */
+const PAWS = [[38, 446, 18], [68, 414, -6], [46, 376, 14]];
 const STAMP = { 'font-family': "'Barlow Condensed', sans-serif", 'font-weight': 500, 'text-anchor': 'middle' } as const;
 
 /** The visa page. Both cities stamp the same one. */
@@ -105,6 +108,7 @@ function Visa({ s, trip, city, current }: { s: State; trip: Trip; city: CityKey;
               <text y="-13" font-size="14" letter-spacing="1.5">DEPARTED</text><text y="8" font-size="21" letter-spacing="1.5">INCHEON</text><text y="25" font-size="13" letter-spacing="1">{trip.stamps.incheon}</text>
             </g>
         </svg>
+        {PAWS.map(([x, y, turn]) => <img key={y} class="paw" src={paw} alt="" draggable={false} style={{ left: x - 17, top: y - 15, rotate: `${turn}deg` }} />)}
         {/* Each mark on a layer of its own, drawn before it is needed: the rough edges take a phone a while, and the blow cannot wait. */}
         <svg aria-hidden="true" width="346" height="492" viewBox="0 0 346 492" class="origin mark" style={{ opacity: has('tokyo') ? 1 : FAINT }}>
               <g {...STAMP} filter={`url(#${id('worn')})`} transform={place('tokyo')} fill="#D3321F">

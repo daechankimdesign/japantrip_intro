@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { art } from '../art';
 import type { City, Fit, Pin, Stop } from '../geo';
+import { DRAWN, kindOf } from '../kinds';
 import { isCalm } from '../motion';
 import type { Trip } from '../trip';
 import { Photo } from './Places';
@@ -21,10 +22,20 @@ function Picture({ name, cities, on }: { name: string; cities: City[]; on: boole
   return mark ? <span class="trip-mark"><img src={art(mark.id)} alt="" draggable={false} /></span> : null;
 }
 
+/** What sort of stop it is, from her places or the landmarks. Matched by name too. */
+function sortOf(name: string, cities: City[]) {
+  for (const c of cities) {
+    const food = c.food.find((q) => q.name === name), place = food ?? c.places.find((q) => q.name === name), mark = c.landmarks.find((q) => q.name === name);
+    if (place) return kindOf(name, { kind: place.kind, food: !!food });
+    if (mark) return kindOf(name, { mark: mark.id });
+  }
+  return kindOf(name);
+}
+
 /** The days one under another. A line comes down their left side and lights each stop it reaches, and the page scrolls
     along with it to the end. The moment she touches the page it is hers to scroll, and the line follows her. */
 export function Itinerary({ here, soon, fit, trip, cities }: { here: boolean; /** Its photos may come in already. */ soon: boolean; fit: Fit; trip: Trip; cities: City[] }) {
-  const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), fill = useRef<HTMLElement>(null);
+  const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), line = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!here) return;
     const el = box.current!, all = list.current!, dots = [...all.querySelectorAll<HTMLElement>('[data-dot]')];
@@ -33,7 +44,7 @@ export function Itinerary({ here, soon, fit, trip, cities }: { here: boolean; /*
     let at = 0, last = 0, frame = 0, arrived = false, rolling = !isCalm(), rolled = 0, speed = 0;
     el.scrollTop = 0;
     const paint = () => {
-      fill.current!.style.transform = `scaleY(${(at / Math.max(1, all.offsetHeight - 14)).toFixed(4)})`;
+      line.current!.style.transform = `scaleY(${(at / Math.max(1, all.offsetHeight - 14)).toFixed(4)})`;
       for (const d of dots) d.classList.toggle('lit', at >= mid(d));
     };
     paint();
@@ -73,16 +84,18 @@ export function Itinerary({ here, soon, fit, trip, cities }: { here: boolean; /*
       <div class="trip-head" style={{ top }}><h2>{trip.itinerary.length === 4 ? 'Four days in Japan' : 'Days in Japan'}</h2></div>
       <div class="trip-scroll" ref={box} tabIndex={here ? 0 : -1} role="region" aria-label="Suggested itinerary" style={{ top: top + 52 }}>
         <div class="trip-list" ref={list}>
-          <i aria-hidden="true" class="trip-line"><i ref={fill} /></i>
+          <i aria-hidden="true" class="trip-line"><i ref={line} /></i>
           {trip.itinerary.map((d) => (
             <section key={d.day}>
               <h3 data-dot><span class={d.day.startsWith('Sun') ? 'sun' : undefined}>{d.day}</span><span>{d.where}</span></h3>
-              <ol>{d.stops.map((q) => (
-                <li key={q.what} data-dot>
+              <ol>{d.stops.map((q) => {
+                const sort = sortOf(q.what, cities);
+                return <li key={q.what} data-dot style={{ '--sort': sort.color }}>
+                  <svg class="trip-sort" role="img" aria-label={sort.label} viewBox="-5 -5 26 26"><path d={DRAWN[sort.icon]} /></svg>
                   <div>{q.when && <small>{q.when}</small>}<b>{q.what}</b>{q.note && <span>{q.note}</span>}</div>
                   <Picture name={q.what} cities={cities} on={here || soon} />
-                </li>
-              ))}</ol>
+                </li>;
+              })}</ol>
             </section>
           ))}
         </div>

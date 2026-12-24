@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import bird from '../friends/bird.webp';
 import { art } from '../art';
 import { CARD, LIST } from '../geo';
 import type { Pin, Stop, View } from '../geo';
@@ -115,8 +116,12 @@ export function CityCard({ app, tr, view, spots, days, on, here, tall, most, nig
   const panel = (up: boolean, from: number) => ({ opacity: up ? 1 : 0, visibility: up ? 'visible' : 'hidden', transform: `translateX(${up ? 0 : from}px)`, transition: tr(`transform .4s ${EASE}, opacity ${up ? '.25s .08s' : '.15s'}, visibility 0s ${up ? 0 : 0.3}s`) });
   const line = night ? hue.line : 'rgba(60,60,67,.16)', track = night ? hue.track : 'rgba(118,118,128,.13)';
 
+  const size = CARD - 10 - SHORT + room, perched = here && view === 'landmarks' && !night && !on && !grown && app.city() === 'tokyo';
   return (
-    <div class="card" style={{ pointerEvents: here ? 'auto' : 'none', color: label, background: night ? hue.card : 'rgba(255,255,255,.82)', boxShadow: `0 10px 34px rgba(20,24,44,.18), inset 0 0 0 .5px ${hair}`, height: CARD - 10 - SHORT + room, transition: tr(`${ink}, ${grow}`) }}>
+    <>
+    {/* Sits on the card by day in Tokyo, while it is small and no place is open. */}
+    <img class="friend" src={bird} alt="" draggable={false} style={{ right: 32, bottom: size + 7, width: 40, opacity: perched ? 1 : 0, transition: tr(`opacity ${perched ? '.3s .4s' : '.15s'}`) }} />
+    <div class="card" style={{ pointerEvents: here ? 'auto' : 'none', color: label, background: night ? hue.card : 'rgba(255,255,255,.82)', boxShadow: `0 10px 34px rgba(20,24,44,.18), inset 0 0 0 .5px ${hair}`, height: size, transition: tr(`${ink}, ${grow}`) }}>
       <div class="panel" inert={!!on} style={panel(!on, -24)}>
       <div class="switch" style={{ background: track, transition: tr(ink) }}>
         <div class="thumb" style={{ background: night ? hue.thumb : '#FFFFFF', transform: `translateX(${TABS.findIndex(([v]) => v === view) * 100}%)`, transition: tr(`transform .45s ${EASE}, background ${turn}`) }} />
@@ -142,5 +147,6 @@ export function CityCard({ app, tr, view, spots, days, on, here, tall, most, nig
       </div>
       {last.current && <div class="panel" inert={!on} style={panel(!!on, 24)}><Details q={last.current} days={days} soft={track} line={line} room={room} grow={tr(grow)} full={full} setFull={setFull} scroll={scroll} grown={grown} more={long > short + 8} toggle={setGrown} night={night} back={() => { if (here) app.zoomOut(); }} /></div>}
     </div>
+    </>
   );
 }

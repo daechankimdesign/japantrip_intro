@@ -48,7 +48,7 @@ export function ReturnTicket({ app, s, tr, fit, trip }: { app: Reveal; s: State;
   const x = leg === 0 ? -wide / 2 - 60 : fit.w / 2, text = near ? 1 : 0;
   return (
     <section aria-hidden={!here} inert={!here} class="fill return" onClick={app.sawReturn} style={{ visibility: here || (out && s.step === 12) ? 'visible' : 'hidden', transition: tr(here ? 'none' : 'visibility 0s .6s') }}>
-      {['One more ticket', 'Your flight home'].map((title, i) => (
+      {['One more ticket', 'The flight home'].map((title, i) => (
         <div key={i} class="intro" aria-hidden={i !== text} aria-live="polite" style={{ top: Math.max(26, 84 - fit.lift), opacity: here && i === text && leg > 0 && !out ? 1 : 0, transition: tr(`opacity ${out ? '.2s' : `.4s ${i ? 0.3 : 0.1}s`}`) }}>
           <h1>{title}</h1>
         </div>

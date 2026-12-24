@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { art, decode } from '../art';
-import { EARLY, FAR, HAZE, journey, NEAR, veil, type At } from '../far';
-import { ART, camera, CARD, drift, frame, labels, LIST, mapAt, MARK, nameShift, OVER_JAPAN, overview, perch, REST, rest, rise, satAt, sight, stay, tie, zoomOf, type Cam, type City, type Fit, type Pin, type Stop } from '../geo';
+import { EARLY, FAR, HAZE, journey, MIRROR, NEAR, veil, type At } from '../far';
+import { ART, cutOff, camera, CARD, drift, frame, labels, layers, LIST, mapAt, MARK, nameShift, OVER_JAPAN, overview, REST, rest, rise, satAt, sight, stay, tie, zoomOf, type Cam, type City, type Fit, type Pin, type Stop } from '../geo';
 import { DIVE, EASE, FAINT, FALLING, isCalm, NIGHTFALL, PANNING, PULL } from '../motion';
 import { usePan } from '../pan';
 import { NIGHT } from '../night';
@@ -37,7 +37,7 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
     covered = step === (index ? 10 : 7), dive = s.dive && step >= start && step <= day;
   const view = night ? 'food' : s.tab, spots: (Pin | Stop)[] = c[view], on = here && s.pick ? spots[s.pick - 1] : null;
   const mark = view === 'landmarks' ? (on as Pin | null) : null, stop = view === 'landmarks' ? null : (on as Stop | null);
-  const leads = useRef<SVGSVGElement>(null), marks = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null), out = useRef<HTMLDivElement>(null), haze = useRef<HTMLDivElement>(null), trip = useTrip(!!stop?.far, { marks, ground, out, haze });
+  const leads = useRef<SVGSVGElement>(null), marks = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null), out = useRef<HTMLDivElement>(null), haze = useRef<HTMLDivElement>(null), past = useRef<HTMLDivElement>(null), trip = useTrip(!!stop?.far, { marks, ground, out, haze, past });
   // "About 35 min by express from Shibuya"
   const ride = stop?.far && trip.far && trip.live ? /(\d+) min by .*?from ([^.,]+)/.exec(stop.station ?? '') : null;
   // Half way between two places the camera steps back a little, unless one of them is the far one.
@@ -83,7 +83,6 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
   // What the camera has already moved up is no longer there to drag.
   const risen = on ? 0 : cam.y - cy, moved = useRef(new Set<() => void>()).current;
   const pan = usePan(here && !on && !trip.live, view, { min: [cam.min[0], cam.min[1] + risen], max: [cam.max[0], cam.max[1] + risen] }, fit.k * fit.m, tr(move), moved);
-  const perches = useMemo(() => perch(fit, cams.landmarks, c.landmarks), [cams]);
   trip.fly({ x: cx, y: cy, z }, base);
   // What waits at a place comes up as the camera arrives.
   const opened = `${stop?.id} ${trip.far}`, arrival = useRef({ opened: '', late: 0 });
@@ -113,7 +112,7 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
   const [laid, lay] = useState(0);
   useEffect(() => { if (!here || laid > 1) return; const t = window.setTimeout(() => lay(laid + 1), laid ? 250 : 1900); return () => clearTimeout(t); }, [here, laid]);
   const waiting = here && view === 'landmarks' && !on;
-  useWaiting(marks, leads, perches, cams.landmarks, c.landmarks, fit, card.room - LIST, waiting, `${shot} ${card.room} ${trip.live}`, moved);
+  useWaiting(marks, leads, cams.landmarks, c.landmarks, fit, card.room - LIST, waiting, `${shot} ${card.room} ${trip.live}`, moved);
 
   // Two moves on top of each other, both from orbit to street: the ground itself, and the camera over it.
   const falling = dive ? FALLING : 'transform 0s', over = high ? (index ? camera(0, 0, 1) : OVER_JAPAN) : camera(base.x, base.y, REST);
@@ -151,9 +150,11 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
                 <img src={art(c.day)} alt={c.alt} draggable={false} class="origin art sharp" style={{ visibility: byDay.visibility, transition: tr(byDay.fade) }} />
                 {strip(c.day, { visibility: byDay.visibility, transition: tr(byDay.fade) })}
                 {step >= day && <div class="origin art still sharp" style={{ opacity: night ? 1 : dusk ? FAINT : 0, visibility: dusk ? 'inherit' : byNight.visibility, transition: tr(dusk && !night ? 'none' : `opacity ${NIGHTFALL}s ease-in-out, ${byNight.fade}`) }}><img src={art(c.night)} alt="" draggable={false} class="origin art" />{strip(c.night)}</div>}
+                {step === day && c.places.some((q) => q.far) && <div aria-hidden="true" class="origin still" style={{ visibility: trip.live ? 'visible' : 'hidden' }}><Mirrored src={art(c.day)} map={MIRROR.city} /></div>}
                 {step === day && c.places.some((q) => q.far) && (
                   <div ref={out} aria-hidden="true" class="origin still" style={{ left: FAR.at[0], top: FAR.at[1], transform: `scale(${FAR.scale})`, visibility: trip.far || trip.live ? 'visible' : 'hidden', opacity: trip.far ? 1 : 0 }}>
                     <img src={art('snoopy_map')} alt="" draggable={false} class="origin sharp" style={{ left: FAR.map.x, top: FAR.map.y, width: FAR.map.w, height: FAR.map.h, maxWidth: 'none' }} />
+                    <div class="origin" style={{ visibility: trip.live ? 'visible' : 'hidden' }}><Mirrored src={art('snoopy_map')} map={MIRROR.far} /></div>
                   </div>
                 )}
                 {stop && spot && <Stem key={`${stop.id} ${trip.far}`} at={spot} line={SHOT.line + 14} bare={fits < 0.4} scale={1 / z} />}
@@ -186,6 +187,9 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
             ))}
           </div>
         </div>
+        {step === day && c.places.some((q) => q.far) && (
+          <div ref={past} aria-hidden="true" class="origin art still past" style={{ visibility: trip.live ? 'visible' : 'hidden' }}><img src={art(c.day)} alt="" draggable={false} class="origin art" /><Mirrored src={art(c.day)} map={MIRROR.city} /></div>
+        )}
       </div>
 
       {/* The change of maps happens in a haze, and meanwhile a note says how she gets there. */}
@@ -220,11 +224,19 @@ function Ground({ app, s, tr, fit, city: c, days, index }: Props) {
   );
 }
 
-type Layers = Record<'marks' | 'ground' | 'out' | 'haze', { current: HTMLDivElement | null }>;
+type Layers = Record<'marks' | 'ground' | 'out' | 'haze' | 'past', { current: HTMLDivElement | null }>;
+/** A map going on past its edges, as in a mirror. */
+function Mirrored({ src, map: { x, y, w, h, trim, east, south, rows } }: { src?: string; map: (typeof MIRROR)['city' | 'far'] }) {
+  const flip = (across: boolean, down: number) => {
+    const ax = east ? x + w - trim : x + trim, ay = south ? y + h - trim : y + trim;
+    return { left: x, top: y, width: w, height: h, maxWidth: 'none', clipPath: `inset(${trim}px)`, transformOrigin: `${ax - x}px ${ay - y}px`, transform: `translateY(${down === 2 ? (south ? 2 : -2) * (h - 2 * trim) : 0}px) scale(${across ? -1 : 1}, ${down === 1 ? -1 : 1})` };
+  };
+  return <>{Array.from({ length: rows + 1 }, (_, d) => [false, true].map((a) => (a || d > 0) && <img key={`${a}${d}`} src={src} alt="" draggable={false} class="origin" style={flip(a, d)} />))}</>;
+}
 /** The trip to the far place and back, with a change of maps in the haze, which no CSS transition can make. It starts from
     wherever the camera is, also half way through another trip. `live`: on its way. `busy`: not nearly there yet. */
 function useTrip(wants: boolean, at: Layers) {
-  const me = useRef({ far: false, live: false, busy: false, time: 0, from: null as At | null, to: '', way: null as ReturnType<typeof journey> | null, thick: 0, fresh: false, moves: [] as Animation[], timers: [] as number[] }).current, [, again] = useState(0);
+  const me = useRef({ far: false, live: false, busy: false, time: 0, from: null as At | null, to: '', way: null as ReturnType<typeof journey> | null, thick: 0, gone: { opacity: '0', transform: 'none' }, fresh: false, moves: [] as Animation[], timers: [] as number[] }).current, [, again] = useState(0);
   // Until its pictures are in, the place stands at the edge of the city map.
   const far = wants && !!art('snoopy_map');
   if (far !== me.far) {
@@ -234,6 +246,8 @@ function useTrip(wants: boolean, at: Layers) {
     if (el && pan) {
       const a = new DOMMatrix(getComputedStyle(el).transform), b = new DOMMatrix(getComputedStyle(pan).transform);
       me.thick = me.live && at.haze.current ? Number(getComputedStyle(at.haze.current).opacity) : 0;
+      // Turned back on the way, what rushes past fades out where it is.
+      if (at.past.current) { const { opacity, transform } = getComputedStyle(at.past.current); me.gone = { opacity: me.live ? opacity : '0', transform }; }
       me.from = { x: a.e + b.e, y: a.f + b.f, z: a.a };
     }
   }
@@ -253,6 +267,8 @@ function useTrip(wants: boolean, at: Layers) {
         [at.ground.current, each((c) => ({ transform: camera((c.x - base.x) / REST, (c.y - base.y) / REST, c.z / REST) }))],
         [at.out.current, each((c) => ({ opacity: veil(c.z) }))],
         [at.haze.current, [{ opacity: me.thick, easing: 'ease-out' }, ...(cut ? [{ opacity: 1, offset: HAZE.full }, { opacity: 1, offset: HAZE.clear, easing: 'ease-in-out' }] : []), { opacity: 0 }]],
+        // The city once more, over the change of maps.
+        [at.past.current, cut ? me.way!.over.map(({ at: c, seen }, i) => ({ transform: camera(c.x, c.y, c.z), opacity: seen, offset: when[i] })) : [me.gone, { ...me.gone, opacity: 0 }]],
       ], frames = all.filter(([el]) => el);
       if (!me.fresh) { me.moves.forEach((a, i) => (a.effect as KeyframeEffect).setKeyframes(frames[i][1])); return; }
       me.fresh = false;
@@ -270,7 +286,7 @@ function useTrip(wants: boolean, at: Layers) {
 
 /** Keeps the landmarks on the screen, like the photos: one whose place is behind the title, or past an edge, waits there, with a
     line to its place, or to an arrow towards it. Once its place is back it stands on it again, and they move together. */
-function useWaiting(layer: { current: HTMLDivElement | null }, leads: { current: SVGSVGElement | null }, perches: [number, number][], cam: Cam, pins: Pin[], fit: Fit, taller: number, live: boolean, shot: string, moved: Set<() => void>) {
+function useWaiting(layer: { current: HTMLDivElement | null }, leads: { current: SVGSVGElement | null }, cam: Cam, pins: Pin[], fit: Fit, taller: number, live: boolean, shot: string, moved: Set<() => void>) {
   const place = useRef(() => {}), run = useRef({ until: 0, frame: 0, last: 0, busy: false, off: [] as [number, number][], at: [] as [number, number][] }), names = useMemo(() => labels(fit, cam, pins), [cam, pins]);
   place.current = () => {
     const me = run.current, el = layer.current, still = el?.closest('.pan')?.parentElement;
@@ -278,23 +294,24 @@ function useWaiting(layer: { current: HTMLDivElement | null }, leads: { current:
     const a = el.getBoundingClientRect(), b = still.getBoundingClientRect(), k = b.width / ART.w, z = a.width / b.width, x = (a.left - b.left) / k, y = (a.top - b.top) / k;
     const [l, t, r, low] = sight(fit), box: [number, number, number, number] = [l, t, r, Math.max(low - taller / fit.m, Math.min(low, t + 2 * (MARK.up + MARK.down) + 30))];
     const real = pins.map((q): [number, number] => [x + q.at[0] * z, y + q.at[1] * z]);
-    const want = real.map(([p, v], i): [number, number] => {
-      const [dx, dy] = perches[i], left = dy > 0 ? Math.min(1, Math.max(0, (cam.y + pins[i].at[1] * cam.z + dy - v) / dy)) : 0;
-      return [p + dx * left, v + dy * left];
-    });
     // Only on the whole map. When she opens one, each goes back to its own place on the way.
-    const at = live ? stay(want, real, names, box, me.at) : want, now = performance.now(), step = isCalm() ? 1 : 1 - Math.exp(-8 * Math.min(0.05, (now - me.last) / 1000));
+    const at = live ? stay(real, names, box, me.at) : real, now = performance.now(), step = isCalm() ? 1 : 1 - Math.exp(-8 * Math.min(0.05, (now - me.last) / 1000));
     me.last = now; me.busy = false; me.at = live ? at : [];
+    const gone = cutOff(real, box), over = layers(at, gone);
     pins.forEach((_, i) => {
       const tile = el.querySelectorAll<HTMLElement>(':scope > .tile')[i];
       if (!tile) return;
       // On its place it moves with the map. How far it stands off changes softly.
-      const own: [number, number] = [at[i][0] - want[i][0], at[i][1] - want[i][1]], was = me.off[i] ?? own, off: [number, number] = [was[0] + (own[0] - was[0]) * step, was[1] + (own[1] - was[1]) * step];
+      const own: [number, number] = [at[i][0] - real[i][0], at[i][1] - real[i][1]], was = me.off[i] ?? own, off: [number, number] = [was[0] + (own[0] - was[0]) * step, was[1] + (own[1] - was[1]) * step];
       if (Math.hypot(own[0] - off[0], own[1] - off[1]) > 0.2) me.busy = true; else { off[0] = own[0]; off[1] = own[1]; }
       me.off[i] = off;
-      const p: [number, number] = [want[i][0] + off[0], want[i][1] + off[1]], dx = p[0] - real[i][0], dy = p[1] - real[i][1];
+      const p: [number, number] = [real[i][0] + off[0], real[i][1] + off[1]], dx = p[0] - real[i][0], dy = p[1] - real[i][1];
       tile.style.translate = dx || dy ? `${(dx / z).toFixed(2)}px ${(dy / z).toFixed(2)}px` : '';
-      const end = tie(p, real[i], names[i], box), parts = [...(leads.current?.children ?? [])].map((g) => g.children[i]), [ring, core, dots] = parts;
+      tile.style.zIndex = String(over[i]);
+      // One that is cut off shows the way itself, without its name.
+      const cut = live && gone[i];
+      tile.classList.toggle('cut', cut);
+      const end = cut ? null : tie(p, real[i], names[i], box), parts = [...(leads.current?.children ?? [])].map((g) => g.children[i]), [ring, core, dots] = parts;
       if (!dots) return;
       parts.forEach((part) => part.classList.toggle('off', !end));
       if (!end) return;
@@ -312,7 +329,7 @@ function useWaiting(layer: { current: HTMLDivElement | null }, leads: { current:
     if (!me.frame) me.frame = requestAnimationFrame(tick);
   };
   const was = useRef(false);
-  useLayoutEffect(() => { if (!live && !was.current) return; was.current = true; place.current(); wake(1700); }, [perches, shot, live]);
+  useLayoutEffect(() => { if (!live && !was.current) return; was.current = true; place.current(); wake(1700); }, [cam, shot, live]);
   useEffect(() => {
     const go = () => { place.current(); wake(500); };
     moved.add(go);
@@ -327,7 +344,7 @@ function Tile({ q, shown, close, pressed, z, move, order, wait, touched, tag, tr
   const seen = shown && !close, delay = (wait + order * 0.07).toFixed(2), size = (MARK.size * (1 + 0.17 * (z - REST))) / z;
   const settle = touched ? `${move}, opacity ${seen ? '.15s' : pressed ? '.35s .75s' : '.35s 1s'}` : `transform .7s ${delay}s cubic-bezier(.3,1.35,.5,1), opacity .35s ${delay}s`;
   return (
-    <div class="tile" style={{ zIndex: Math.round(q.at[1] / 10), visibility: seen ? 'visible' : 'hidden', transition: tr(`visibility 0s ${seen ? 0 : close && shown ? 1.4 : 0.35}s`) }}>
+    <div class="tile" style={{ visibility: seen ? 'visible' : 'hidden', transition: tr(`visibility 0s ${seen ? 0 : close && shown ? 1.4 : 0.35}s`) }}>
       <button type="button" onClick={pick} aria-label={q.name} aria-pressed={pressed} style={{
         left: q.at[0] - 44, top: q.at[1] - 80, opacity: seen ? 1 : 0,
         transform: shown ? `translateY(0px) scale(${size.toFixed(4)})` : 'translateY(14px) scale(.62)',
