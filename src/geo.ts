@@ -75,10 +75,150 @@ export function nameShift(f: Fit, cam: Cam, q: Pin): number {
 /** Half the width of each name on the screen, and how far it stands aside, in art px. */
 export const labels = (f: Fit, cam: Cam, pins: Pin[]) => pins.map((q) => ({ half: nameHalf(q.name) * MARK.size * 0.9 + 4, by: nameShift(f, cam, q) * MARK.size }));
 type Label = ReturnType<typeof labels>[number];
-/** Where the landmarks stand while the map moves under them. `want`: where each would, `places`: where they really are, `last`:
-    where they stood a moment ago. One that would leave the part that shows waits at its edge, with space for its arrow there.
-    When another is in its way it takes the nearest free spot, and stays there as long as that is free. */
-export function stay(want: Point[], places: Point[], names: Label[], box: Box, last: Point[] = []): Point[] {
+/** The longest line between a tile and its place, in art px. */
+export const LINE = 90;
+/** What a line costs beyond LINE: a little more of it is better than one tile on another, but not much more. */
+const long = (n: number) => Math.max(0, n - LINE) * 6 + Math.max(0, n - LINE - 25) * 80;
+/** Whether each place is out of sight, so that its tile waits at the edge. */
+export const waiting = (places: Point[], [l, t, r, b]: Box) => places.map(([x, y]) => !(x >= l + 2 && x <= r - 2 && y >= t - 6 && y <= b));
+/** Whether a place is out of sight above the map only. Its tile stays whole, clear of the title, with an arrow, and has a spot of
+    its own among those in sight. */
+export const above = ([x, y]: Point, [l, t, r]: Box) => y < t - 6 && x >= l + 2 && x <= r - 2;
+/** Whether each tile is cut off at the edge: at the sides and the card. */
+export const cutOff = (places: Point[], box: Box) => waiting(places, box).map((w, i) => w && !above(places[i], box));
+/** What the line of a tile is measured to: its place, or the edge under the title while the place is above that. */
+export const near = (place: Point, box: Box): Point => (above(place, box) ? [place[0], box[1] - 7] : place);
+/** Frees the tiles of places in sight that are in each other's way: each stays whole and within LINE of its place.
+    `at`: where each would stand. `parts`: what a tile covers. `own`: what else speaks against a spot. `last`: where they stood a moment ago. */
+function gather(at: Point[], places: Point[], { into, parts, own, last = [], tries = 1 }: { tries?: number; into: (i: number, p: Point) => Point; parts: (i: number, p: Point) => Box[]; own?: (i: number, p: Point) => number; last?: Point[] }, here: number[]): Point[] {
+  const touch = (one: Box[], two: Box[]) => { let sum = 0; for (const a of one) for (const c of two) sum += Math.max(0, Math.min(a[2], c[2]) - Math.max(a[0], c[0])) * Math.max(0, Math.min(a[3], c[3]) - Math.max(a[1], c[1])); return sum; };
+  const off = (i: number) => Math.hypot(at[i][0] - places[i][0], at[i][1] - places[i][1]);
+  const alone = (i: number, p: Point) => Math.hypot(p[0] - at[i][0], p[1] - at[i][1]) + (own?.(i, p) ?? 0) + long(Math.hypot(p[0] - places[i][0], p[1] - places[i][1]));
+  const clash = (one: Box[], two: Box[]) => { const over = touch(one, two); return over >= 12 ? 500 + over : 0; };
+  // Each has more than one turn, as it may have to make space for a later one.
+  const run = (order: number[]) => {
+    const so = at.map((p): Point => [p[0], p[1]]), done = new Map<number, Box[]>();
+    for (const i of [...order, ...order, ...order]) {
+      done.delete(i);
+      const cost = (p: Point, most = Infinity) => {
+        let sum = alone(i, p);
+        if (sum >= most) return sum;
+        const mine = parts(i, p);
+        for (const is of done.values()) sum += clash(mine, is);
+        return sum;
+      };
+      let best = so[i], least = cost(best);
+      if (least > 0) {
+        const attempt = (p: Point, less = 0) => { const q = into(i, p), c = cost(q, least + less) - less; if (c < least) { least = c; best = q; } };
+        // Around where it would stand, and around its place, should that be far from there.
+        for (const [u, v] of off(i) > LINE ? [at[i], places[i]] : [at[i]]) for (let y = -117; y <= 117; y += 9) for (let x = -117; x <= 117; x += 9) attempt([u + x, v + y]);
+        // Not from one spot to the next for nothing.
+        if (last[i]) attempt(last[i], 14);
+      }
+      so[i] = best;
+      done.set(i, parts(i, best));
+    }
+    // Whether something is wrong with it, and how much it costs.
+    const cost = here.reduce((sum, i, n) => sum + alone(i, so[i]) + here.slice(n + 1).reduce((all, j) => all + clash(done.get(i)!, done.get(j)!), 0), 0);
+    return { so, cost, wrong: here.some((i, n) => (own?.(i, so[i]) ?? 0) > 0 || long(Math.hypot(so[i][0] - places[i][0], so[i][1] - places[i][1])) > 60 || here.slice(n + 1).some((j) => clash(done.get(i)!, done.get(j)!) > 0)) };
+  };
+  // Those that need not move come first. Only if that does not work out, others do.
+  const order = [...here].sort((i, j) => off(i) - off(j));
+  let best = run(order);
+  for (let n = 1; best.wrong && n < Math.min(tries, 2 * order.length); n++) {
+    const turn = n % order.length, from = n < order.length ? order : [...order].reverse(), next = run([...from.slice(turn), ...from.slice(0, turn)]);
+    if (next.cost < best.cost) best = next;
+  }
+  return best.so;
+}
+/** Puts things on a line in the order they come, `gaps` apart and each as near to where it wants to be as that allows. The heavier
+    ones hardly move. When there is no space for all, the gaps shrink alike. */
+export function queue(items: { want: number; low: number; high: number; weight: number }[], gaps: number[]): number[] {
+  const total = gaps.reduce((a, b) => a + b, 0), room = items.length ? items[items.length - 1].high - items[0].low : 0, by = total > room ? Math.max(0, room) / total : 1;
+  let sum = 0;
+  const from = items.map((_, i) => (sum += i ? gaps[i - 1] * by : 0));
+  // Neighbours that would come too close move as one, to the middle of where they want to be.
+  const blocks: { at: number; weight: number; n: number }[] = [];
+  items.forEach(({ want, weight }, i) => {
+    blocks.push({ at: want - from[i], weight, n: 1 });
+    while (blocks.length > 1 && blocks[blocks.length - 2].at > blocks[blocks.length - 1].at) {
+      const b = blocks.pop()!, a = blocks[blocks.length - 1];
+      a.at = (a.at * a.weight + b.at * b.weight) / (a.weight + b.weight); a.weight += b.weight; a.n += b.n;
+    }
+  });
+  const at = blocks.flatMap((b) => Array<number>(b.n).fill(b.at)).map((v, i) => v + from[i]), gap = (i: number) => from[i] - from[i - 1];
+  for (let i = 0; i < at.length; i++) at[i] = Math.max(at[i], items[i].low, i ? at[i - 1] + gap(i) : -Infinity);
+  for (let i = at.length - 1; i >= 0; i--) at[i] = Math.min(at[i], items[i].high, i < at.length - 1 ? at[i + 1] - gap(i + 1) : Infinity);
+  return at;
+}
+/** Between the part of the map that tiles keep to, `sight`, and the edge of the screen or the card. */
+const RIM = 8;
+/** Where the middle of a tile may be whose place is out of sight: at the sides and the card about a fifth of it is cut off, which
+    shows that there is more that way. `size`: how far it reaches from its middle, `cut`: how much of it goes, across and down. */
+export const peek = ([l, , r, b]: Box, size: Box, cut: Point): { left: number; right: number; bottom: number } => ({ left: l - RIM - size[0] - cut[0], right: r + RIM - size[2] + cut[0], bottom: b + RIM - size[3] + cut[1] });
+/** The tiles that are cut off, at the edge: each at the point of it nearest to its place, in the true order of the places,
+    and moved only along the edge. Below the map they stand side by side. At its sides and corners they lie on each other
+    like cards, the upper one on top, with `step` px of each one under it still showing.
+    `at`: where every tile stands, those that are whole already for good, unless they `yield` a little to the others. `size`: how far a tile reaches from its middle. */
+function edge(at: Point[], places: Point[], box: Box, into: (i: number, p: Point) => Point, size: (i: number) => Box, cut: Point, step: number, yields = false): Point[] {
+  const waits = cutOff(places, box), so = at.map((p): Point => [p[0], p[1]]), [l, t, r] = box, all = at.map((_, i) => i), set = new Set(all.filter((i) => !waits[i]));
+  const whole = into;
+  into = (i, p) => {
+    const at = whole(i, p);
+    if (!waits[i]) return at;
+    const to = peek(box, size(i), cut), top = whole(i, [0, -1e5])[1];
+    return [Math.max(to.left, Math.min(to.right, p[0])), Math.max(top, Math.min(to.bottom, p[1]))];
+  };
+  const side = (i: number) => (places[i][0] < l + 2 ? 'left' : places[i][0] > r - 2 ? 'right' : 'bottom');
+  all.forEach((i) => { if (waits[i]) so[i] = into(i, places[i]); });
+  for (const which of ['bottom', 'left', 'right']) {
+    const mine = all.filter((i) => waits[i] && side(i) === which);
+    if (!mine.length) continue;
+    // n: the way along the edge. m: the way across it.
+    const n = which === 'left' || which === 'right' ? 1 : 0, m = 1 - n, reach = (i: number, k: number) => [so[i][k] + size(i)[k], so[i][k] + size(i)[k + 2]];
+    // What already stands there keeps its place, and the others make way for it.
+    const there = [...set].filter((j) => mine.some((i) => Math.min(reach(i, m)[1], reach(j, m)[1]) - Math.max(reach(i, m)[0], reach(j, m)[0]) > 3));
+    const key = (i: number) => (set.has(i) ? so[i][n] : places[i][n]), line = [...mine, ...there].sort((i, j) => key(i) - key(j) || i - j);
+    const gaps = line.slice(1).map((j, k) => (n && waits[j] ? step : size(line[k])[n + 2] - size(j)[n] + 2));
+    const far = (i: number, v: number) => into(i, n ? [so[i][0], v] : [v, so[i][1]])[n];
+    const found = queue(line.map((i) => (set.has(i) ? { want: so[i][n], low: so[i][n], high: so[i][n], weight: 1e4 } : { want: so[i][n], low: far(i, -1e5), high: far(i, 1e5), weight: 1 })), gaps);
+    line.forEach((i, k) => { if (!set.has(i)) so[i][n] = Math.min(far(i, 1e5), Math.max(far(i, -1e5), found[k])); });
+    mine.forEach((i) => set.add(i));
+  }
+  // One that would be hidden by another lies a step further in. The furthest places stay at the very edge.
+  const inward = (i: number) => (so[i][1] - t < box[3] - so[i][1] ? 1 : -1), gone = (i: number) => Math.max(t - places[i][1], places[i][1] - box[3]);
+  const placed = yields ? [] : all.filter((i) => !waits[i]);
+  for (const i of all.filter((n) => waits[n] || yields).sort((p, q) => Number(waits[q]) - Number(waits[p]) || gone(q) - gone(p))) {
+    // One in sight is only in the way of those that wait. The others in sight it has been freed from already.
+    if (!waits[i] && !placed.some((j) => waits[j])) break;
+    // How much of a tile another hides. Side by side they may cover a good part of each other.
+    const hidden = ([x, y]: Point) => placed.reduce((sum, j) => {
+      const a = size(i), b = size(j), wide = Math.min(x + a[2], so[j][0] + b[2]) - Math.max(x + a[0], so[j][0] + b[0]), high = Math.min(step, a[3] - a[1]) - Math.abs(y - so[j][1]);
+      return sum + (wide > 0.55 * Math.min(a[2] - a[0], b[2] - b[0]) && high > 0.5 ? wide * high : 0);
+    }, 0);
+    let best = so[i], least = waits[i] || placed.some((j) => waits[j] && Math.abs(so[j][1] - so[i][1]) < step && Math.abs(so[j][0] - so[i][0]) < size(i)[2] + size(j)[2]) ? hidden(best) : 0;
+    if (least > 0) {
+      // By whole steps, or exactly one step from another, the nearest first and rather away from the edge.
+      const y = so[i][1], way = inward(i), most = (waits[i] ? 4 : 2) * step;
+      const tries = [...[1, -1, 2, -2, 3, -3, 4, -4].map((k) => k * way * step), ...placed.flatMap((j) => [so[j][1] - step - y, so[j][1] + step - y])].filter((d) => Math.abs(d) <= most);
+      for (const d of tries.sort((p, q) => Math.abs(p) - Math.abs(q))) {
+        const p = into(i, [so[i][0], y + d]), h = hidden(p);
+        if (h < least - 1) { least = h; best = p; }
+      }
+    }
+    so[i] = best;
+    placed.push(i);
+  }
+  return so;
+}
+/** Which tile lies over which, from 1: those that are whole on top, and of the others the upper one over the lower. */
+export const layers = (at: Point[], waits: boolean[]) => {
+  const over = (i: number, j: number) => (waits[i] !== waits[j] ? waits[j] : Math.abs(at[i][1] - at[j][1]) > 0.5 ? at[i][1] < at[j][1] : i < j);
+  return at.map((_, i) => 1 + at.filter((_, j) => j !== i && over(i, j)).length);
+};
+/** Where the landmarks stand while the map moves under them. `places`: where they really are, `last`:
+    where they stood a moment ago. One that would leave the part that shows waits at its edge, with space for its arrow there. */
+export function stay(places: Point[], names: Label[], box: Box, last: Point[] = []): Point[] {
   const [l, t, r, b] = box, wide = names.map(({ half, by }) => [Math.max(MARK.side, half - by), Math.max(MARK.side, half + by)]);
   // The arrow needs its space once the place comes out from under the picture.
   const room = (over: number, most: number) => most * Math.min(1, Math.max(0, (over - 14) / 40));
@@ -87,34 +227,17 @@ export function stay(want: Point[], places: Point[], names: Label[], box: Box, l
     return [x0 + room(x0 - x, Math.max(0, 48 - w)), y0 + room(y0 - y - 26, 29), x1 - room(x - x1, Math.max(0, 48 - e)), y1 - room(y - y1, 17)];
   });
   const into = (i: number, [x, y]: Point): Point => [Math.max(lim[i][0], Math.min(lim[i][2], x)), Math.max(lim[i][1], Math.min(lim[i][3], y))];
-  const at = want.map((p, i) => into(i, p)), moved = at.map((p, i) => Math.hypot(p[0] - places[i][0], p[1] - places[i][1]));
-  // The picture, the name, and what stands at the end of the line.
-  const parts = (i: number, p: Point): Box[] => {
-    const [x, y] = p, { half, by } = names[i], end = tie(p, places[i], names[i], box)?.at;
-    return [[x - MARK.side, y - MARK.up, x + MARK.side, y + 20], [x + by - half, y + 21, x + by + half, y + MARK.down], ...(end ? [[end[0] - 6, end[1] - 6, end[0] + 6, end[1] + 6] as Box] : [])];
+  const at = places.map((p, i) => into(i, p));
+  // The picture, the name, and the dot on a place in sight, unless the landmark itself stands on that.
+  const seen = waiting(places, box).map((w) => !w), whole = cutOff(places, box).map((w) => !w);
+  const parts = (i: number, [x, y]: Point): Box[] => {
+    const { half, by } = names[i], [u, v] = places[i], all: Box[] = [[x - MARK.side, y - MARK.up, x + MARK.side, y + 20], [x + by - half, y + 21, x + by + half, y + MARK.down]];
+    if (seen[i] && !all.some(([l, t, r, b]) => u > l && u < r && v > t && v < b)) all.push([u - 6, v - 6, u + 6, v + 6]);
+    return all;
   };
-  const touch = (one: Box[], two: Box[]) => one.reduce((sum, a) => sum + two.reduce((s, c) => s + Math.max(0, Math.min(a[2], c[2]) - Math.max(a[0], c[0])) * Math.max(0, Math.min(a[3], c[3]) - Math.max(a[1], c[1])), 0), 0);
-  const stand = at.map((p, i) => parts(i, p));
-  // Those furthest from their places give way to the others.
-  const order = at.map((_, i) => i).sort((i, j) => moved[i] - moved[j]);
-  order.forEach((i, n) => {
-    if (moved[i] <= 1) return;
-    const others = order.filter((j, m) => m < n || moved[j] <= 1).map((j) => stand[j]).filter((o) => o !== stand[i]);
-    const over = (p: Point) => { const mine = parts(i, p); return others.reduce((sum, o) => sum + touch(mine, o), 0); };
-    if (over(at[i]) < 12) return;
-    const kept = last[i] && into(i, last[i]);
-    if (kept && Math.hypot(kept[0] - at[i][0], kept[1] - at[i][1]) < 220 && over(kept) < 1) at[i] = kept;
-    else {
-      let least = Infinity, best = at[i];
-      for (let y = lim[i][1]; y <= lim[i][3]; y += 9) for (let x = lim[i][0]; x <= lim[i][2]; x += 9) {
-        const o = over([x, y]), cost = Math.hypot(x - at[i][0], y - at[i][1]) + (o ? 500 + o : 0);
-        if (cost < least) { least = cost; best = [x, y]; }
-      }
-      at[i] = best;
-    }
-    stand[i] = parts(i, at[i]);
-  });
-  return at;
+  const free = gather(at, places.map((p) => near(p, box)), { into, parts, last }, at.map((_, i) => i).filter((i) => whole[i]));
+  // The card cuts off the name of one that waits, and leaves the whole picture.
+  return edge(free, places, box, into, (i) => (whole[i] ? [-wide[i][0], -MARK.up, wide[i][1], MARK.down] : [-MARK.side, -MARK.up, MARK.side, MARK.down]), [11, 27], MARK.down - 20, true);
 }
 /** What ties a landmark to its place when it does not stand on it: the end of its line, on the place, or an arrow just outside
     the landmark while the place is out of sight. Nothing while the place is under the landmark itself. */
@@ -127,29 +250,6 @@ export function tie([x, y]: Point, place: Point, { half, by }: Label, [l, t, r, 
   if (place[0] >= l + 2 && place[0] <= r - 2 && place[1] >= t - 6 && place[1] <= b) return { from, at: place };
   const s = out + 11;
   return { from, at: [Math.min(r - 8, Math.max(l + 8, from[0] + (dx / long) * s)), from[1] + (dy / long) * s], turn: (Math.atan2(dy, dx) * 180) / Math.PI };
-}
-/** On a short screen the northern landmarks lie behind the title. They wait just under it, each in a free spot and in
-    their true order from left to right, until she
-    drags the map down to where they really are. Gives how far each stands from its place, in art px. */
-export function perch(f: Fit, cam: Cam, pins: Pin[]): Point[] {
-  const [l, , r] = sight(f), top = (152 - f.lift - f.y) / f.m + MARK.up, floor = (f.h - CARD - f.y) / f.m - MARK.down;
-  const real = pins.map((q): Point => [cam.x + q.at[0] * cam.z, cam.y + q.at[1] * cam.z]), at = real.map(([x, y]): Point => [x, y]);
-  const name = labels(f, cam, pins);
-  // Two landmarks touch when the picture or the name of one meets the picture or the name of the other.
-  const parts = (i: number, [x, y]: Point): Box[] => [[x - MARK.side, y - MARK.up, x + MARK.side, y + 20], [x + name[i].by - name[i].half, y + 21, x + name[i].by + name[i].half, y + MARK.down]];
-  const touch = (i: number, p: Point, j: number, q: Point) => parts(i, p).reduce((sum, a) => sum + parts(j, q).reduce((s, b) => s + Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])), 0), 0);
-  const held = pins.map((_, i) => i).filter((i) => real[i][1] < top - 1);
-  held.forEach((i) => { at[i][1] = top; });
-  for (let round = 0; round < 6; round++) for (const i of held) {
-    const wide = Math.max(MARK.side, name[i].half - name[i].by), far = Math.max(MARK.side, name[i].half + name[i].by);
-    let least = Infinity, best = at[i];
-    for (let y = top; y <= Math.min(floor, top + 150); y += 6) for (let x = l + wide; x <= r - far; x += 6) {
-      const p: Point = [x, y], cost = Math.abs(x - real[i][0]) + (y - top) * 1.2 + at.reduce((sum, q, j) => { const o = j === i ? 0 : touch(i, p, j, q); return sum + (o ? 500 + o : 0) + (j !== i && held.includes(j) && (x - q[0]) * (real[i][0] - real[j][0]) < 0 ? 300 : 0); }, 0);
-      if (cost < least) { least = cost; best = p; }
-    }
-    at[i] = best;
-  }
-  return at.map((p, i): Point => (held.includes(i) ? [p[0] - real[i][0], p[1] - real[i][1]] : [0, 0]));
 }
 /** A place for the camera: map px times `z`, plus x and y. `min` and `max`: how far the map can be dragged from there. */
 export interface Cam { x: number; y: number; z: number; min: [number, number]; max: [number, number] }
@@ -197,10 +297,10 @@ export const tangled = (at: Point[], places: Point[], box: Box) => {
   const ends = at.map((p, i) => tip(p, places[i], box).at), side = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   return at.some((p, i) => at.some((q, j) => j > i && side(p, ends[i], q) * side(p, ends[i], ends[j]) < 0 && side(q, ends[j], p) * side(q, ends[j], ends[i]) < 0));
 };
-/** Whether a tile stands on another, or on the end of its own line. */
+/** Whether a tile stands on another, or on the end of a line. */
 export const crowded = (at: Point[], places: Point[], box: Box) => at.some((p, i) => {
   const on = (q: Point, w: number, h: number) => Math.abs(p[0] - q[0]) < w && Math.abs(p[1] - q[1]) < h;
-  return on(tip(p, places[i], box).at, MINI.w / 2 + 2, MINI.h / 2 + 2) || at.some((q, j) => j > i && on(q, MINI.w - 1, MINI.h - 1));
+  return at.some((q, j) => on(tip(q, places[j], box).at, MINI.w / 2 + (j === i ? 2 : 0), MINI.h / 2 + (j === i ? 2 : 0))) || at.some((q, j) => j > i && on(q, MINI.w - 1, MINI.h - 1));
 });
 /** Where the tiles stand while the map moves under them. `home`: where each would stand if it simply went along with its place,
     also far out of sight: from there it comes to the nearest edge.
@@ -235,13 +335,13 @@ export function hold(home: Point[], places: Point[], [l, t, r, b]: Box, trade = 
   // Still tangled, or with a line right across the map: every tile in turn takes the best spot that the others leave it.
   const tidy = (so: Point[]): Point[] => {
     const box: Box = [l, t, r, b], end = (i: number, p: Point) => tip(p, places[i], box).at, far = (i: number, p: Point) => { const e = end(i, p); return Math.hypot(p[0] - e[0], p[1] - e[1]); };
-    if (!trade || so.length < 2 || (!tangled(so, places, box) && so.every((p, i) => far(i, p) < 125))) return so;
+    if (!trade || so.length < 2 || (!tangled(so, places, box) && so.every((p, i) => far(i, p) <= LINE))) return so;
     const side = (a: Point, c: Point, d: Point) => (c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0]);
     const spots = places.map((q, i) => {
       const [w, d] = [HALF[0] + 10, HALF[1] + 10], grid = Array.from({ length: 81 }, (_, n): Point => [l + ((n % 9) * (r - l)) / 8, t + (Math.floor(n / 9) * (b - t)) / 8]);
       return ([so[i], [q[0], q[1] - d], [q[0] - w, q[1]], [q[0] + w, q[1]], [q[0], q[1] + d], ...grid] as Point[]).map((v) => {
         const at: Point = [inX(i, v[0]), inY(i, v[1])], e = end(i, at);
-        return { at, end: e, cost: far(i, at) + far(i, at) ** 2 / 150 + (under(e, at, 0) ? 2000 : under(e, at, 5) ? 80 : 0) };
+        return { at, end: e, cost: far(i, at) + far(i, at) ** 2 / 150 + Math.max(0, far(i, at) - LINE) * 20 + (under(e, at, 0) ? 4000 : under(e, at, 5) ? 80 : 0) };
       });
     });
     type Spot = (typeof spots)[0][0];
@@ -323,6 +423,26 @@ export function hold(home: Point[], places: Point[], [l, t, r, b]: Box, trade = 
   // With very many tiles there would be too much to try.
   if (spots.length <= 5) seek(0, 0, []);
   return tidy(clear(best));
+}
+/** A tile that is cut off is only its photo, without the name: how far that reaches from the middle of the whole tile. */
+export const BARE: Box = [-MINI.w / 2, -MINI.h / 2, MINI.w / 2, 50 - MINI.h / 2];
+/** How much of it is cut off, across and down: a fifth. */
+export const CUT: Point = [18, 10];
+/** All the photo tiles: the whole ones as `hold` has them, or as they are given in `kept`, and the others at the
+    point of the edge nearest to their place, on each other where need be. */
+export function arrange(home: Point[], places: Point[], box: Box, { trade = true, kept = false, last = [] as Point[] } = {}): Point[] {
+  const waits = waiting(places, box), cut = cutOff(places, box), out = edging(places, box), here = places.map((_, i) => i).filter((i) => !cut[i]), so = within(places, out, box);
+  const held = kept ? here.map((i) => home[i]) : hold(here.map((i) => home[i]), here.map((i) => places[i]), box, trade);
+  here.forEach((i, n) => { so[i] = held[n]; });
+  const into = (i: number, p: Point) => within([p], [out[i]], box)[0];
+  // The tile, and the dot or arrow at the end of its line.
+  const dot = ([x, y]: Point): Box => [x - 7, y - 7, x + 7, y + 7];
+  const parts = (i: number, [x, y]: Point): Box[] => [[x - HALF[0] + 2, y - HALF[1] + 2, x + HALF[0] - 2, y + HALF[1] - 2], dot(tip([x, y], places[i], box).at)];
+  // Off its own dot.
+  const own = (i: number, [x, y]: Point) => (!waits[i] && Math.abs(x - places[i][0]) < MINI.w / 2 + 6 && Math.abs(y - places[i][1]) < MINI.h / 2 + 6 ? 450 : 0);
+  // While she drags, the whole ones keep the arrangement they are in.
+  const free = kept ? so : gather(so, places.map((p) => near(p, box)), { into, parts, own, last, tries: 4 }, here);
+  return edge(free, places, box, into, (i) => (cut[i] ? BARE : [-MINI.w / 2, -MINI.h / 2, MINI.w / 2, MINI.h / 2]), CUT, 37);
 }
 /** The end of a tile's line: at its place while that shows, otherwise where the way there leaves the screen. */
 export function tip(tile: Point, place: Point, [l, t, r, b]: Box): Tip {

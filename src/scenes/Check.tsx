@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import bird from '../friends/bird.webp';
 import type { Fit } from '../geo';
 import { CHECK } from '../motion';
 import { itineraryPage } from '../pdf';
@@ -49,10 +50,12 @@ export function Check({ app, s, tr, fit, trip }: { app: Reveal; s: State; tr: (v
           style={{ left: x, top: y, width, height: tall }}>
           <Page ticket={trip.ticket!} width={width} sharp={fit.k * Math.min(3, devicePixelRatio || 1)} close={close} done={() => setDrawn(true)} />
         </div>
+        {/* On the edge of the paper, and away with it. Not while she zooms in, nor where a short phone has no room above. */}
+        {y > 44 && <img class="friend" src={bird} alt="" draggable={false} style={{ left: x + width - 60, top: y - 40, width: 40, opacity: near ? 0 : 1, transition: tr('opacity .2s') }} />}
         </div>
         <i aria-hidden="true" class="check-veil" style={{ opacity: near && !met ? 1 : 0 }} /><i aria-hidden="true" class="check-veil deep" style={{ opacity: near && !met ? 1 : 0 }} />
         <div class="fill still" style={{ opacity: met ? 0 : 1, transition: tr('opacity .2s') }}>
-          <h1 class="check-ask">Are you passenger {trip.name}?</h1>
+          <h1 class="check-ask">Passenger {trip.name}?</h1>
           <div class="bar"><button type="button" class="bar-next" onClick={app.confirm}>Confirm</button></div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { crowded, edging, hold, lean, MINI, sight, spread, tangled, tip, within, type Cam, type Fit, type Stop } from '../geo';
+import { arrange, BARE, crowded, CUT, cutOff, edging, layers, lean, LINE, MINI, near, peek, sight, spread, tangled, tip, within, type Cam, type Fit, type Stop } from '../geo';
 import { Dot } from './Connector';
 import { FAINT, isCalm } from '../motion';
 import { usePhoto } from '../photos';
@@ -14,8 +14,9 @@ const WEIGHT = { pull: 8, lag: 18, give: 8 };
 const LAND = 0.5;
 /** While the map moves the tiles keep the arrangement they are in and only stay on the screen. Afterwards too, unless something is
     wrong with it: then they take a better one, once the map has been `still` this long, or on a long drag after `long`. Seconds.
-    Wrong is a tile on another or on its own dot, one with a line longer than `far`, screen px, or, at rest, lines that cross. */
-const SETTLE = { still: 0.25, long: 0.6, far: 150 };
+    Wrong is a tile on another or on its own dot, one with too long a line, or, at rest, lines that cross. Only the whole
+    tiles count: those that are cut off follow the edge at every moment. */
+const SETTLE = { still: 0.25, long: 0.6 };
 
 /** One framed photo. Until there is one, its name in Japanese fills the frame like a shop sign.
     While the photo is still coming there is only the colour: the first Japanese letters alone take a phone a third of a second. */
@@ -54,10 +55,10 @@ function Tiles({ stops, dark, shown, current, wait, fit, cam, taller, moved, tr,
   const { home, leans } = useMemo(() => {
     const box = sight(fit), on = (v: Point): Point => [v[0] * cam.z + cam.x, v[1] * cam.z + cam.y], real = stops.map((q) => on(q.real));
     const near = real.map(([x, y]): Point => [Math.min(box[2], Math.max(box[0], x)), Math.min(box[3], Math.max(box[1], y))]);
-    const at = hold(spread(near, [MINI.w + 14, MINI.h + 12], box), real, box);
+    const at = arrange(spread(near, [MINI.w + 14, MINI.h + 12], box), real, box);
     return { home: at.map(([x, y]): Point => [(x - cam.x) / cam.z, (y - cam.y) / cam.z]), leans: lean(at, real, box) };
   }, [stops, cam]);
-  const now = useRef({ home, leans, shown, taller, off: [] as Point[], want: [] as Point[], map: [0, 0] as Point, speed: [] as Point[], last: 0, busy: false, from: 0, kept: null as Kept | null, moved: 0, wrong: 0, tried: 0 });
+  const now = useRef({ home, leans, shown, taller, off: [] as Point[], want: [] as Point[], map: [0, 0] as Point, speed: [] as Point[], last: 0, busy: false, from: 0, kept: null as Kept | null, moved: 0, wrong: 0, tried: 0, stood: [] as Point[] });
   Object.assign(now.current, { home, leans, shown, taller });
   const place = useRef<(jump?: boolean) => void>(() => {});
   place.current = (jump) => {
@@ -69,8 +70,9 @@ function Tiles({ stops, dark, shown, current, wait, fit, cam, taller, moved, tr,
     const [l, t, r, low] = sight(fit), rows = Math.ceil(stops.length / Math.max(1, Math.floor((r - l) / (MINI.w + MINI.gap)))), box: [number, number, number, number] = [l, t, r, Math.max(low - me.taller / fit.m, Math.min(low, t + rows * (MINI.h + MINI.gap) + 16))];
     const free = me.home.map(on), real = stops.map((q) => on(q.real)), go = (leans: Point[]) => real.map((q, i): Point => [q[0] + leans[i][0], q[1] + leans[i][1]]);
     // Worked out only when it is needed: it can take longer than a frame.
+    const cut = cutOff(real, box), here = <T,>(all: T[]) => all.filter((_, i) => !cut[i]), seen = here(real);
     let found: Point[] | undefined;
-    const best = () => (found ??= hold(go(me.leans), real, box)), clock = performance.now();
+    const best = () => (found ??= arrange(go(me.leans), real, box)), clock = performance.now();
     // How far the map itself has just moved.
     const went = Math.hypot(x - me.map[0], y - me.map[1]);
     me.map = [x, y];
@@ -78,29 +80,32 @@ function Tiles({ stops, dark, shown, current, wait, fit, cam, taller, moved, tr,
     // The last slow bit of a glide counts as still.
     if (went > 1.2) me.moved = clock;
     const kept = !!me.kept && me.kept.leans.length === real.length && !(jump || isCalm() || clock < me.from);
-    let at = kept ? stay(me.kept!) : best();
-    const loose = (so: Point[]) => so.some((p, i) => { const end = tip(p, real[i], box); return Math.hypot(p[0] - end.at[0], p[1] - end.at[1]) > SETTLE.far; });
-    const rested = clock - me.moved > SETTLE.still * 1000 && (me.tried < me.moved || clock - me.tried > 400), bad = (so: Point[]) => crowded(so, real, box) || loose(so), wrong = bad(at);
+    let at = kept ? arrange(stay(me.kept!), real, box, { kept: true, last: me.stood }) : best();
+    const loose = (so: Point[]) => so.some((p, i) => { const q = near(real[i], box); return !cut[i] && Math.hypot(p[0] - q[0], p[1] - q[1]) > LINE + 5; });
+    const rested = clock - me.moved > SETTLE.still * 1000 && (me.tried < me.moved || clock - me.tried > 400), crosses = (so: Point[]) => tangled(here(so), seen, box), bad = (so: Point[]) => crowded(here(so), seen, box) || loose(so), wrong = bad(at);
     if (!wrong) me.wrong = clock;
     const fresh = !kept;
-    if (fresh || (rested && (wrong || tangled(at, real, box))) || (wrong && clock - me.wrong > SETTLE.long * 1000)) {
+    if (fresh || (rested && (wrong || crosses(at))) || (wrong && clock - me.wrong > SETTLE.long * 1000)) {
       // Only what is in the way moves, when that is enough. If nothing helps, it stays as it is.
-      const fine = (so: Point[]) => !bad(so) && !tangled(so, real, box);
-      let next = fresh ? at : hold(at, real, box, false);
-      if (!fresh && !fine(next)) next = hold(at, real, box);
+      const fine = (so: Point[]) => !bad(so) && !crosses(so);
+      let next = fresh ? at : arrange(at, real, box, { trade: false, last: me.stood });
+      if (!fresh && !fine(next)) next = arrange(at, real, box, { last: me.stood });
       if (!fresh && !fine(next)) next = fine(best()) || wrong ? best() : at;
       at = next;
       me.tried = clock;
       const leans = lean(at, real, box), out = edging(real, box), bare = within(go(leans), out, box);
-      me.kept = { leans, out, more: at.map((p, i): Point => [p[0] - bare[i][0], p[1] - bare[i][1]]) };
+      me.kept = { leans, out, more: at.map((p, i): Point => (cut[i] ? [0, 0] : [p[0] - bare[i][0], p[1] - bare[i][1]])) };
       me.wrong = clock;
     }
+    me.stood = at;
+    const over = layers(at, cut);
     // What keeps a tile from simply moving with the map works on it like a spring without a bounce: it gathers speed, and slows down again.
     const t1 = performance.now(), rigid = jump || isCalm() || t1 < me.from || me.off.length !== at.length, dt = Math.min(0.05, (t1 - me.last) / 1000), fade = Math.exp(-WEIGHT.pull * dt);
     me.last = t1; me.busy = false;
-    const lo: Point = [l + MINI.w / 2, t + MINI.h / 2], hi: Point = [r - MINI.w / 2, box[3] - MINI.h / 2], past = WEIGHT.lag;
+    const out = peek(box, BARE, CUT), past = WEIGHT.lag;
     const shownAt: Point[] = [];
     at.forEach((p, i) => {
+      const lo: Point = [cut[i] ? out.left : l + MINI.w / 2, t + MINI.h / 2], hi: Point = [cut[i] ? out.right : r - MINI.w / 2, cut[i] ? out.bottom : box[3] - MINI.h / 2];
       const off: Point = [0, 0], to: Point = [0, 0], speed: Point = [0, 0], seen: Point = [0, 0];
       for (const n of [0, 1] as const) {
         const want = p[n] - free[i][n], was = rigid ? 0 : me.off[i][n] - me.want[i][n], far = rigid ? 0 : me.off[i][n] - want;
@@ -123,9 +128,13 @@ function Tiles({ stops, dark, shown, current, wait, fit, cam, taller, moved, tr,
       const tile = shownAt[i], end = tip(tile, real[i], box), el = tiles.current[i], [ring, core, dots] = [...(leads.current?.children ?? [])].map((g) => g.children[i]);
       if (!el || !dots) return;
       el.style.translate = `${((tile[0] - free[i][0]) / z).toFixed(2)}px ${((tile[1] - free[i][1]) / z).toFixed(2)}px`;
+      el.style.zIndex = String(over[i]);
+      el.toggleAttribute('data-cut', cut[i]);
       for (const path of [ring, core]) path.setAttribute('d', `M${back(tile)} L${back(end.at)}`);
       dots.setAttribute('transform', `translate(${back(end.at)}) scale(${(1 / z).toFixed(4)}) rotate(${(end.turn ?? 0).toFixed(1)})`);
       dots.classList.toggle('far', end.turn !== undefined);
+      // A tile that is cut off shows the way itself.
+      for (const part of [ring, core, dots]) part.classList.toggle('off', cut[i]);
     });
   };
   // It keeps going for a moment after the last move, as the camera may still be on its way, and until every tile has come to rest.
@@ -156,7 +165,7 @@ function Tiles({ stops, dark, shown, current, wait, fit, cam, taller, moved, tr,
         <g>{stops.map((q) => <g key={q.id}><Dot /></g>)}</g>
       </svg>
       {stops.map((q, k) => (
-        <button key={q.id} ref={(el) => { tiles.current[k] = el; }} type="button" tabIndex={shown ? 0 : -1} aria-hidden={!shown} class={`mini${arriving}${dark ? ' by-night' : ''}`} onClick={() => pick(k)} aria-label={[q.name, q.kind].filter(Boolean).join(', ')} style={{ '--tile': dark, left: home[k][0], top: home[k][1], ...see, animationDelay: `${(wait + k * 0.09).toFixed(2)}s`, transition: tr(first ? 'none' : shown ? `opacity .45s ${LAND}s` : 'opacity .25s') }}>
+        <button key={q.id} ref={(el) => { tiles.current[k] = el; }} type="button" tabIndex={shown ? 0 : -1} aria-hidden={!shown} class={`mini${arriving}${dark ? ' by-night' : ''}`} onClick={() => pick(k)} aria-label={[q.name, q.kind].filter(Boolean).join(', ')} style={{ '--tile': dark, left: home[k][0], top: home[k][1], ...see, animationDelay: `${(wait + k * 0.09).toFixed(2)}s`, transition: tr(first ? 'none' : `${shown ? `opacity .45s ${LAND}s` : 'opacity .25s'}, height .2s`) }}>
           <Photo stop={q} /><b>{q.short || q.name}</b>{q.kind && <small>{q.kind}</small>}
         </button>
       ))}

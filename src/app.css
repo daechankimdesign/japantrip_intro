@@ -49,7 +49,10 @@ img:not([src]) { visibility: hidden; }
 .on-dark { color: #fff; }
 .head { position: absolute; left: 24px; right: 24px; }
 .head p { margin-top: 10px; font-size: var(--body); line-height: 1.42; color: var(--soft-dark); }
-.plane { position: absolute; left: 0; top: 0; overflow: visible; filter: drop-shadow(2px 4px 2.2px rgba(0,8,24,.5)); offset-anchor: 15px 15px; }
+.plane { position: absolute; left: 0; top: 0; overflow: visible; filter: drop-shadow(2px 4px 2.2px rgba(0,8,24,.5)); width: 140px; height: auto; max-width: none; offset-rotate: auto 16deg; offset-anchor: 98% 32%; transform-origin: 98% 32%; }
+/* The friends from her ticket, on the edges of things. Never in the way of a tap. */
+.friend { position: absolute; height: auto; max-width: none; pointer-events: none; -webkit-user-select: none; user-select: none; }
+.visa .paw { inset: auto; width: 34px; height: auto; opacity: .75; }
 .sky { position: absolute; left: 0; right: 0; top: 0; height: 300px; background: linear-gradient(180deg, rgba(3,6,15,.86) 0%, rgba(3,6,15,.62) 50%, rgba(3,6,15,0) 100%); }
 /* From `--from`, over Korea, to where the camera rests over Japan. The plane stays about the same size on the screen. */
 @keyframes crossing { from { transform: var(--from); } }
@@ -125,6 +128,8 @@ img:not([src]) { visibility: hidden; }
 .tile img { position: absolute; left: 0; top: 0; width: 88px; height: 108px; pointer-events: none; }
 .tile-hit { position: absolute; left: 14px; top: 24px; right: 14px; bottom: 0; pointer-events: auto; cursor: pointer; }
 .tile-name { position: absolute; left: -40px; right: -40px; top: 100px; display: flex; justify-content: center; pointer-events: none; }
+.tile .tile-name { transition: opacity .2s; }
+.tile.cut .tile-name { opacity: 0; }
 /* A name standing on a map by itself: the lettering, white and shadow of the small framed photos. */
 .map-name { padding: 3px 8px; border-radius: 9px; font-size: var(--foot); line-height: 1.25; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; background: #fff; color: #1C1C1E; box-shadow: 0 1px 2px rgba(20,24,44,.2), 0 5px 14px rgba(20,24,44,.2); }
 /* The landmarks stand at 1.118 of their size on the whole-city map, so this brings the name back to its own. */
@@ -208,6 +213,11 @@ img:not([src]) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .stem-dot, .stem-line { animation: none; } .dot-point { transition: none; } }
 .mini, .leads { will-change: transform, opacity; }
 .mini { position: absolute; display: flex; flex-direction: column; width: 92px; height: 86px; margin: -43px 0 0 -46px; padding: 2px; border-radius: 11px; background: #fff; color: #1C1C1E; box-shadow: 0 1px 2px rgba(20,24,44,.2), 0 5px 14px rgba(20,24,44,.2); text-align: center; }
+/* One that is cut off at the edge is only its photo. */
+.minis .mini { transform-origin: 50% 43px; }
+.minis .mini[data-cut] { height: 50px; }
+.minis .mini b, .minis .mini small { transition: opacity .2s; }
+.minis .mini[data-cut] b, .minis .mini[data-cut] small { opacity: 0; }
 .mini .photo { flex: none; width: 88px; height: 46px; border-radius: 9px 9px 4px 4px; }
 .mini b, .mini small { padding: 0; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini b { margin-top: auto; font-size: var(--caption); line-height: 1.2; font-weight: 600; }
@@ -280,6 +290,7 @@ img:not([src]) { visibility: hidden; }
 /* The way home, by day: the paper, ink and orange of the maps. */
 .home-list { position: absolute; left: 20px; right: 20px; display: flex; flex-direction: column; gap: 14px; }
 .home-list h2 { margin: 0 54px 0 4px; }
+.home-list .friend { right: 49px; top: -9px; width: 64px; }
 .pane, .airport { border-radius: 24px; background: #fff; box-shadow: 0 1px 2px rgba(70,56,28,.1), 0 8px 22px rgba(70,56,28,.09); }
 .airport { padding: 6px 6px 0; }
 .airport-map { position: relative; border-radius: 18px; overflow: hidden; background: #DCE0B9; }
@@ -319,7 +330,7 @@ img:not([src]) { visibility: hidden; }
 .trip-scroll { position: absolute; left: 0; right: 0; bottom: 84px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; -webkit-overflow-scrolling: touch; outline-offset: -3px; -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 34px), transparent); }
 .trip-scroll::-webkit-scrollbar { display: none; }
 .trip-list { position: relative; margin: 18px 24px 34px 28px; padding-left: 32px; }
-.trip-line { position: absolute; left: 5px; top: 14px; bottom: 0; width: 3px; border-radius: 2px; background: rgba(94,78,48,.2); overflow: hidden; }
+.trip-line { position: absolute; left: 5px; top: 14px; bottom: 0; width: 3px; border-radius: 2px; background: #D8D2C5; overflow: hidden; }
 .trip-line i { position: absolute; inset: 0; border-radius: 2px; background: #FF5000; transform: scaleY(0); transform-origin: 50% 0; }
 .trip-list h3 { position: relative; display: flex; align-items: baseline; gap: 9px; margin: 0; padding: 22px 0 6px; font-size: var(--title); line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
 .trip-list section:first-of-type h3 { padding-top: 0; }
@@ -335,11 +346,13 @@ img:not([src]) { visibility: hidden; }
 .trip-list .photo, .trip-mark { flex: none; width: 60px; height: 54px; border-radius: 12px; }
 .trip-mark { position: relative; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 .5px rgba(60,60,67,.16); }
 .trip-mark img { position: absolute; left: 6px; top: -8px; width: 50px; height: 61px; }
-/* The dots on the line: large for a day, small for a stop. They light as the line reaches them. */
-[data-dot]::before { content: ""; position: absolute; left: -31px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #C9BFA8; box-shadow: 0 0 0 3px #F7F3EA; transition: background .3s, scale .45s cubic-bezier(.3,1.9,.5,1); }
-h3[data-dot]::before { left: -33px; top: auto; bottom: 13.5px; width: 13px; height: 13px; margin: 0; }
-[data-dot].lit::before { background: #FF5000; scale: 1.18; }
-@media (prefers-reduced-motion: reduce) { [data-dot]::before { transition: none; } }
+/* On the line: a dark dot for a day, and for a stop a circle with a drawing of what it is. They light as the line reaches them. */
+h3[data-dot]::before { content: ""; position: absolute; left: -32px; bottom: 13.5px; width: 13px; height: 13px; border-radius: 50%; background: #C9BFA8; box-shadow: 0 0 0 3px #F7F3EA; transition: background .3s, scale .45s cubic-bezier(.3,1.9,.5,1); }
+h3[data-dot].lit::before { background: #1C1C1E; scale: 1.1; }
+.trip-sort { position: absolute; left: -38.5px; top: 50%; width: 26px; height: 26px; margin-top: -13px; border-radius: 50%; background: #E6DFCF; color: #766B52; box-shadow: 0 0 0 3px #F7F3EA; transition: background .3s, color .3s, scale .45s cubic-bezier(.3,1.9,.5,1); }
+.trip-sort path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.lit > .trip-sort { background: var(--sort); color: #fff; scale: 1.08; }
+@media (prefers-reduced-motion: reduce) { h3[data-dot]::before, .trip-sort { transition: none; } }
 
 /* controls */
 .bar { position: absolute; left: 24px; right: 24px; bottom: 24px; display: flex; gap: 10px; height: 52px; transition: opacity .3s; pointer-events: none; }
@@ -380,7 +393,8 @@ h3[data-dot]::before { left: -33px; top: auto; bottom: 13.5px; width: 13px; heig
 .row .stars { flex: none; }
 .switch svg { flex: none; }
 /* On the way to a place far out: the maps change behind this, and a note says how long the train takes. */
-.haze { opacity: 0; background: rgba(247,243,234,.42); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.past { opacity: 0; }
+.haze { opacity: 0; background: rgba(247,243,234,.2); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
 .ride { position: absolute; left: 50%; display: flex; align-items: center; gap: 13px; padding: 13px 20px 13px 16px; border-radius: 22px; background: #fff; color: #1C1C1E; box-shadow: 0 1px 2px rgba(20,24,44,.14), 0 10px 30px rgba(20,24,44,.18); white-space: nowrap; transform: translate(-50%, -50%); animation: ride 1.7s both; }
 .ride svg { flex: none; color: #FF5000; }
 .ride b, .ride small { display: block; line-height: 1.3; }

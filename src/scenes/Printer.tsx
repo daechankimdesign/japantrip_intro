@@ -105,7 +105,7 @@ export function Printer({ app, s, tr, fit, trip, pull }: Props) {
   const inSlot = PEEK - PASS.w, away = look > 0, leave = { transform: `translateX(${away ? -150 : 0}px)`, transition: tr('transform .7s cubic-bezier(.5,0,.75,.3)') };
   return (
     <section aria-hidden={gone || !s.met} class="fill printer" onClick={app.seen} style={{ visibility: gone ? 'hidden' : 'visible', opacity: gone ? 0 : 1, transition: tr('opacity .5s, visibility 0s .5s') }}>
-      {[`Merry Christmas${first ? `, ${first}` : ''}!`, 'Here’s your ticket!', 'Now tear off the stub'].map((title, i) => (
+      {[`Merry Christmas${first ? `, ${first}` : ''}!`, 'Here’s the ticket!', 'Now tear off the stub'].map((title, i) => (
         <div key={i} class="intro" aria-hidden={i !== text} aria-live={i ? 'polite' : undefined} style={{ top: Math.max(26, 84 - fit.lift), opacity: i === text ? 1 : 0, transition: tr(`opacity .4s ${i === text && i ? (i === 2 ? 0.7 : 0.3) : 0}s`) }}>
           <h1>{title}</h1>
         </div>

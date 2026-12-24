@@ -42,7 +42,7 @@ async function draw(t: Ticket, logo: HTMLImageElement | null, scale = SCALE): Pr
   }
   await breath();
   let x = L;
-  x += put('Your ', x, 112, 19, { bold: true });
+  x += put('Flight ', x, 112, 19, { bold: true });
   put('itinerary (e-ticket)', x, 112, 19, { bold: true, color: ORANGE });
 
   await breath();
@@ -73,7 +73,7 @@ async function draw(t: Ticket, logo: HTMLImageElement | null, scale = SCALE): Pr
   }
   await breath();
   put('This is a travel guide based on the original Jeju Air itinerary, translated into English.', L, H - 48, 9.5, { color: GREY });
-  put('To check in, please use your original e-ticket from Jeju Air.', L, H - 34, 9.5, { color: GREY });
+  put('To check in, please use the original e-ticket from Jeju Air.', L, H - 34, 9.5, { color: GREY });
   return { canvas, texts };
 }
 

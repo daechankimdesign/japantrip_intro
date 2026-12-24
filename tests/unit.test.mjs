@@ -157,6 +157,53 @@ test('photo tiles stay on the screen, apart, and off their own place wherever th
   }
 });
 
+test('photos of places in sight stay whole and near them, and a fifth of the others hangs over the nearest edge', () => {
+  const { MINI, CUT, BARE } = geo, rest = [[181, 367], [104, 394], [30, 371], [250, 300], [-46, 640]];
+  let pairs = 0;
+  const hidden = [];
+  for (const [w, h, notch] of [[375, 667, 0], [390, 745, 47], [430, 932, 59]]) {
+    const f = geo.fit(w, h, notch), box = geo.sight(f), [l, t, r, b] = box;
+    for (let dx = -400; dx <= 400; dx += 50) for (let dy = -400; dy <= 400; dy += 50) {
+      const places = rest.map(([x, y]) => [x + dx, y + dy]), out = geo.waiting(places, box), at = geo.arrange(places.map(([x, y]) => [x, y - 64]), places, box);
+      at.forEach((p, i) => {
+        const say = `${w}x${h} ${dx},${dy} photo ${i}`, cut = out[i] && !geo.above(places[i], box), [u, v] = cut ? [CUT[0] + 8, CUT[1] + 8] : [0, 0];
+        assert.ok(p[0] - MINI.w / 2 >= l - u - 0.01 && p[0] + MINI.w / 2 <= r + u + 0.01 && p[1] - MINI.h / 2 >= t - 0.01 && p[1] + (cut ? BARE[3] : MINI.h / 2) <= b + v + 0.01, `${say} is off the screen`);
+        if (!out[i]) assert.ok(Math.hypot(p[0] - places[i][0], p[1] - places[i][1]) < 165, `${say} is far from its place`);
+        // Some of each one shows.
+        at.forEach((q, j) => { if (j > i && out[i] && out[j]) { pairs++; if (Math.abs(p[0] - q[0]) < 20 && Math.abs(p[1] - q[1]) < 20) hidden.push(`${say} hides ${j}`); } });
+      });
+    }
+  }
+  assert.ok(hidden.length < pairs * 0.003, `${hidden.length} of ${pairs}, first: ${hidden[0]}`);
+});
+
+test('tiles that wait hang over the very edge, in the order of their places', () => {
+  const { MINI, CUT, BARE } = geo, f = geo.fit(390, 780, 0), box = geo.sight(f), [l, , r, b] = box, run = (places) => geo.arrange(places.map(([x, y]) => [x, y - 64]), places, box);
+  const low = b + 8 + CUT[1] - BARE[3], left = l - 8 - CUT[0] + MINI.w / 2, near = (v, to) => Math.abs(v - to) < 0.01;
+  // Far below: side by side on the bottom edge, from left to right as on the map.
+  const row = run([[250, b + 200], [60, b + 400], [150, b + 90]]);
+  row.forEach(([, y]) => assert.ok(near(y, low), 'not on the bottom edge'));
+  assert.ok(row[1][0] < row[2][0] && row[2][0] < row[0][0], 'not in order');
+  // All beyond one corner: a pile in that corner, the most northern on top.
+  const pile = run([[l - 90, b + 80], [l - 200, b + 300], [l - 60, b + 190]]);
+  pile.forEach(([x]) => assert.ok(near(x, left), 'not at the left edge'));
+  assert.ok(near(pile[1][1], low) && pile[0][1] < pile[2][1] && pile[2][1] < pile[1][1], 'not a pile in the corner');
+  assert.deepEqual(geo.layers(pile, [true, true, true]), [3, 1, 2]);
+  assert.deepEqual(geo.layers(pile, [true, false, true]), [2, 3, 1]);
+  // More than fit in a row still keep to the edge.
+  run([[60, b + 200], [140, b + 300], [200, b + 90], [260, b + 150], [330, b + 220]]).forEach(([, y]) => assert.ok(near(y, low), 'a tile floats in the map'));
+});
+
+test('a tile that waits under the title has a spot of its own beside those in sight', () => {
+  const { MINI, LINE } = geo, f = geo.fit(390, 844, 47), box = geo.sight(f), [, t] = box;
+  // Yokohama, dragged up: the shop is above the map, and the deck is right below it.
+  const places = [[28, t + 130], [143, t + 165], [262, t + 122], [316, t - 90]], at = geo.arrange(places.map(([x, y]) => [x, y - 64]), places, box);
+  assert.deepEqual(geo.cutOff(places, box), [false, false, false, false]);
+  assert.ok(!geo.crowded(at, places, box), 'one covers another, or the end of a line');
+  at.forEach((p, i) => { const q = geo.near(places[i], box); assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) <= LINE + 25, `line ${i} is too long`); });
+  assert.ok(Math.abs(at[3][0] - 316) < MINI.w / 2, 'the shop is not under its arrow');
+});
+
 test('the tile of a place out of sight waits at the edge nearest to it, wherever the map is dragged', () => {
   const { MINI } = geo, f = geo.fit(390, 844, 47), box = geo.sight(f), [l, t, r, b] = box, rest = [[60, 900], [200, 400]];
   const leans = geo.lean([[70, b - 60], [200, 330]], rest, box);
@@ -176,33 +223,35 @@ test('every landmark shows between the title and the card, apart from the others
   const names = { sensoji: 'Senso-ji', skytree: 'Skytree', ttower: 'Tokyo Tower', shibuya: 'Shibuya Crossing', landmark: 'Landmark Tower', cosmo: 'Cosmo Clock', brick: 'Red Brick Warehouse', china: 'Chinatown' };
   const sets = [[[187, 532], [['sensoji', 208.27, 267.59, -15], ['skytree', 254.82, 254.32, 15], ['ttower', 233.93, 464.9], ['shibuya', 119.66, 532.76]]], [[233, 529], [['landmark', 163.58, 280.69], ['cosmo', 251.85, 313.16], ['brick', 303.29, 400.63], ['china', 203.33, 529.32]]]];
   for (const [w, h, notch] of [[320, 568, 0], [375, 553, 0], [375, 667, 0], [360, 640, 0], [390, 844, 47], [430, 932, 59]]) for (const [focus, list] of sets) {
-    const f = geo.fit(w, h, notch), cam = geo.overview(f, focus), pins = list.map(([id, x, y, tag]) => ({ id, name: names[id], at: [x, y], tag })), off = geo.perch(f, cam, pins);
-    const at = pins.map((q, i) => [cam.x + q.at[0] * cam.z + off[i][0], cam.y + q.at[1] * cam.z + off[i][1]]);
+    const f = geo.fit(w, h, notch), cam = geo.overview(f, focus), pins = list.map(([id, x, y, tag]) => ({ id, name: names[id], at: [x, y], tag }));
+    const at = geo.stay(pins.map((q) => [cam.x + q.at[0] * cam.z, cam.y + q.at[1] * cam.z]), geo.labels(f, cam, pins), geo.sight(f));
     if (focus[0] === 187) assert.ok(at[0][0] < at[1][0], `${w}x${h} Skytree is left of Senso-ji`);
     at.forEach(([x, y], i) => {
       const say = `${w}x${h} ${pins[i].name}`;
       assert.ok((y - geo.MARK.up) * f.m + f.y >= 152 - f.lift - 2, `${say} is behind the title`);
       assert.ok((y + geo.MARK.down) * f.m + f.y <= f.h - geo.CARD + 12, `${say} is behind the card`);
       assert.ok(x * f.m + f.x > 30 && x * f.m + f.x < f.w - 30, `${say} is off the side`);
-      at.slice(i + 1).forEach((q, j) => assert.ok(Math.abs(q[0] - x) > 40 || Math.abs(q[1] - y) > 60, `${say} covers ${pins[i + 1 + j].name}`));
+      at.slice(i + 1).forEach((q, j) => assert.ok(Math.abs(q[0] - x) > 40 || Math.abs(q[1] - y) >= 26, `${say} hides the name of ${pins[i + 1 + j].name}`));
     });
   }
 });
 
-test('landmarks stay on the screen and apart wherever the map is dragged, tied to their places', () => {
+test('landmarks stay near their places wherever the map is dragged, or hang over the edge, where at most a quarter is cut off', () => {
   const sets = [[[187, 532], [['Senso-ji', 208.27, 267.59, -15], ['Skytree', 254.82, 254.32, 15], ['Tokyo Tower', 233.93, 464.9], ['Shibuya Crossing', 119.66, 532.76]]], [[233, 529], [['Landmark Tower', 163.58, 280.69], ['Cosmo Clock', 251.85, 313.16], ['Red Brick Warehouse', 303.29, 400.63], ['Chinatown', 203.33, 529.32]]]];
   const { up, down, side } = geo.MARK;
   for (const [w, h, notch] of [[375, 667, 0], [390, 745, 0], [390, 844, 47], [430, 932, 59]]) sets.forEach(([focus, list], k) => {
-    const f = geo.fit(w, h, notch), cam = geo.overview(f, focus, k ? 135 : 0), pins = list.map(([name, x, y, tag]) => ({ name, at: [x, y], tag })), names = geo.labels(f, cam, pins), box = geo.sight(f), off = geo.perch(f, cam, pins);
+    const f = geo.fit(w, h, notch), cam = geo.overview(f, focus, k ? 135 : 0), pins = list.map(([name, x, y, tag]) => ({ name, at: [x, y], tag })), names = geo.labels(f, cam, pins), box = geo.sight(f);
     const steps = [0, 0.25, 0.5, 0.75, 1], along = (i, n) => cam.min[i] + (cam.max[i] - cam.min[i]) * n;
     for (const u of steps) for (const v of steps) {
       const real = pins.map((q) => [cam.x + along(0, u) + q.at[0] * cam.z, cam.y + along(1, v) + q.at[1] * cam.z]);
-      const want = real.map(([x, y], i) => { const left = off[i][1] > 0 ? Math.min(1, Math.max(0, (off[i][1] - along(1, v)) / off[i][1])) : 0; return [x + off[i][0] * left, y + off[i][1] * left]; });
-      const at = geo.stay(want, real, names, box);
+      const at = geo.stay(real, names, box), out = geo.waiting(real, box);
       at.forEach(([x, y], i) => {
         const say = `${w}x${h} ${pins[i].name} at ${u},${v}`;
-        assert.ok(x - side >= box[0] - 1 && x + side <= box[2] + 1 && y - up >= box[1] - 13 && y + down <= box[3] + 1, `${say} is off the screen`);
-        at.slice(i + 1).forEach((q, j) => assert.ok(Math.abs(q[0] - x) > side * 2 - 8 || Math.abs(q[1] - y) > up + 12, `${say} covers ${pins[i + 1 + j].name}`));
+        const cut = out[i] && !geo.above(real[i], box), [ox, oy] = cut ? [20, 36] : [1, 1];
+        assert.ok(x - side >= box[0] - ox && x + side <= box[2] + ox && y - up >= box[1] - 13 && y + down <= box[3] + oy, `${say} is off the screen`);
+        at.slice(i + 1).forEach((q, j) => assert.ok(Math.abs(q[0] - x) > 24 || Math.abs(q[1] - y) >= 20, `${say} hides ${pins[i + 1 + j].name}`));
+        if (!out[i]) assert.ok(Math.hypot(real[i][0] - x, real[i][1] - y) < 160, `${say} is far from its place`);
+        if (cut) return;
         const end = geo.tie([x, y], real[i], names[i], box);
         if (end && end.turn === undefined) assert.deepEqual(end.at, real[i]);
         if (!end) assert.ok(Math.hypot(real[i][0] - x, real[i][1] - y) < 90, `${say} is not tied to its place`);
@@ -227,6 +276,16 @@ test('no edge of a picture shows on the trip to the far place and back, from any
       views.forEach((v, k) => {
         const there = away.journey(v, far).path;
         check(there, `there from ${k}`); check(away.journey(far, v).path, `back to ${k}`);
+        for (const [way, from, to] of [['there', v, far], ['back', far, v]]) {
+          const { path, when, over } = away.journey(from, to), show = over.filter((o) => o.seen > 0).map((o) => o.at), at = path.findIndex((c, i) => i && when[i] === when[i - 1]);
+          check(show, `the city over the change, ${way}, ${k}`);
+          // Both maps run alike at the change, or it looks like a jump.
+          const run = (i, j) => [(path[j].x - path[i].x) / (when[j] - when[i]), (path[j].y - path[i].y) / (when[j] - when[i])], a = run(at - 2, at - 1), b = run(at, at + 1);
+          a.forEach((q, n) => assert.ok(Math.abs(q - b[n]) < 0.08 * Math.hypot(...a) && Math.hypot(...a) > 1000, `${w}x${h} ${way} ${k}: ${a} then ${b}`));
+          // Where the city takes over, it lies exactly on itself.
+          const same = way === 'there' ? [path[at - 1], over[at].at] : [path[at], over[at - 1].at];
+          assert.ok(Math.hypot(same[0].x - same[1].x, same[0].y - same[1].y) < 0.01 && same[0].z === same[1].z, `${way} ${k}: the city jumps`);
+        }
         for (const i of [6, 18, 27, 36, 48]) { check(away.journey(there[i], v).path, `turned at ${i}, to ${k}`); check(away.journey(away.journey(far, v).path[i], far).path, `turned back at ${i}, from ${k}`); }
       });
     }
@@ -278,4 +337,27 @@ test('five photos on one map: no line crosses another, none is covered, and each
       so.forEach((q, j) => assert.ok(j <= i || Math.abs(p[0] - q[0]) >= geo.MINI.w - 1 || Math.abs(p[1] - q[1]) >= geo.MINI.h - 1, `${at}: photo ${i} covers ${j}`));
     });
   }
+});
+
+test('every kind of stop gets its own drawing and colour', async () => {
+  const { kindOf, DRAWN } = await vite.ssrLoadModule('/src/kinds.ts');
+  for (const [what, about, icon] of [
+    ['Land at the airport', undefined, 'plane'], ['Train to town', undefined, 'train'], ['A', { kind: 'Bathhouse' }, 'bath'], ['A', { kind: 'Garden, tea' }, 'leaf'],
+    ['A', { kind: 'Museum, café' }, 'museum'], ['A', { kind: 'Café, pudding' }, 'cup'], ['A', { kind: 'Tiny bars' }, 'glass'], ['A', { kind: 'Viewpoint' }, 'eye'], ['A', { kind: 'Gift shop' }, 'bag'],
+    ['A', { kind: 'Ramen', food: true }, 'bowl'], ['A', { kind: 'Yakitori', food: true }, 'skewer'], ['A', { mark: 'ttower' }, 'tower'], ['A', { mark: 'brick' }, 'building'], ['Something else', undefined, 'building'],
+  ]) {
+    const k = kindOf(what, about);
+    assert.equal(k.icon, icon, `${what} ${about?.kind ?? ''}`);
+    assert.ok(DRAWN[icon] && k.label && /^#[0-9A-F]{6}$/.test(k.color));
+  }
+});
+
+test('nothing she reads says "you" or "your"', () => {
+  const you = /\byou(r|rs|rself|[’']\w+)?\b/i, found = [];
+  const look = (v, at) => { if (typeof v === 'string') { if (you.test(v)) found.push(`${at}: ${v}`); } else if (v && typeof v === 'object') for (const k of Object.keys(v)) look(v[k], `${at}.${k}`); };
+  const files = ['index.html', ...['src', 'src/scenes'].flatMap((d) => readdirSync(d).filter((f) => /\.tsx?$/.test(f)).map((f) => `${d}/${f}`))];
+  // Notes in the code may say it.
+  for (const f of files) readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|\s)\/\/.*$/gm, '').split('\n').forEach((line) => look(line.trim(), f));
+  if (readdirSync('.').includes('trip.json')) look(JSON.parse(readFileSync('trip.json', 'utf8')), 'trip.json');
+  assert.deepEqual(found, []);
 });
